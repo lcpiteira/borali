@@ -76,6 +76,21 @@ Sem o URL configurado, o botão "💰 Preços" mostra que o comparador ainda nã
 O proxy só responde a pedidos de `ALLOWED_ORIGINS` (em `worker/wrangler.toml`) e guarda os resultados
 em cache durante 6 horas. Se um site mudar e o parser de uma loja deixar de funcionar, as outras continuam.
 
+#### Continente (MCP oficial)
+
+O site do Continente bloqueia pedidos automáticos, por isso o proxy usa o servidor MCP oficial
+(`https://mcp.continente.pt/mcp`) com o login do dono do proxy, **só com permissão `catalog:read`**
+(pesquisar o catálogo; sem acesso ao carrinho nem a encomendas). Configuração, uma vez, na pasta `worker/`:
+
+1. `npx wrangler kv namespace create CONTINENTE_KV` e colar o `id` no bloco `[[kv_namespaces]]` do `wrangler.toml`
+2. `npx wrangler deploy`
+3. `node scripts/continente-login.mjs` — abre o login do Continente no browser; o acesso fica guardado no KV
+   (nunca em ficheiros nem no GitHub)
+
+Se o login expirar ou for revogado, o Continente aparece como "sem resposta da loja" até repetir o passo 3.
+Isto usa o MCP do Continente de uma forma para a qual não foi pensado (um servidor em vez de um assistente),
+e os termos de uso não são públicos: o Continente pode bloquear este acesso.
+
 ## Estrutura da Base de Dados
 
 ```

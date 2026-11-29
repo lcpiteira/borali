@@ -5,7 +5,9 @@
 // GET /stores → lista das lojas suportadas
 //
 // Cada produto: { id, name, brand, priceCents, unitPrice, size, category, image, url }
-// Os supermercados não têm API pública: isto lê as páginas de pesquisa dos sites.
+// Continente: usa o MCP oficial (https://mcp.continente.pt/mcp) com o login do dono do proxy,
+// só com permissão catalog:read. O acesso fica no KV CONTINENTE_KV (ver scripts/continente-login.mjs).
+// Restantes lojas: não têm API pública, por isso isto lê as páginas de pesquisa dos sites.
 // Se um site mudar, só o parser dessa loja deixa de funcionar (as outras continuam).
 
 const CACHE_TTL_SECONDS = 6 * 60 * 60;
@@ -18,8 +20,7 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 export const STORES = {
     continente: {
         label: 'Continente',
-        url: function (q) { return 'https://www.continente.pt/pesquisa/?q=' + encodeURIComponent(q) + '&start=0&sz=24'; },
-        parse: parseContinente
+        search: searchContinenteMcp
     },
     auchan: {
         label: 'Auchan',
@@ -105,26 +106,6 @@ function dedupe(products) {
 }
 
 // === Parsers ===
-export function parseContinente(html) {
-    var base = 'https://www.continente.pt/';
-    return dedupe(splitTiles(html, "data-product-tile-impression='").map(function (tile) {
-        var data = parseJsonAttr(firstMatch(/data-product-tile-impression='([^']*)'/, tile));
-        if (!data) return null;
-        var category = String(data.category || '').split('/');
-        return {
-            id: String(data.id || ''),
-            name: cleanText(data.name),
-            brand: cleanText(data.brand),
-            priceCents: toCents(data.price),
-            unitPrice: cleanText(firstMatch(/pwc-tile--price-secondary[^"]*"[^>]*>([\s\S]*?)<\/(?:span|div|p)>/, tile)) || null,
-            size: cleanText(firstMatch(/pwc-tile--quantity[^"]*"[^>]*>([^<]*)</, tile)) || null,
-            category: cleanText(category[category.length - 1]),
-            image: absUrl(base, firstMatch(/data-confirmation-image="[^"]*?&quot;url&quot;:&quot;([^&]*?)(?:&amp;|&quot;)/, tile)),
-            url: absUrl(base, firstMatch(/href="(https:\/\/www\.continente\.pt\/produto\/[^"]+)"/, tile))
-        };
-    }));
-}
-
 export function parseAuchan(html) {
     var base = 'https://www.auchan.pt/';
     return dedupe(splitTiles(html, 'data-gtm-new="').map(function (tile) {
@@ -189,6 +170,124 @@ export function parseLidl(text) {
     }));
 }
 
+// === Continente (MCP oficial) ===
+const CONTINENTE_ISSUER = 'https://mcp.continente.pt';
+const CONTINENTE_MCP = 'https://mcp.continente.pt/mcp';
+const CONTINENTE_KV_KEY = 'continente_auth';
+var continenteRefreshing = null; // evita refrescar o token duas vezes em paralelo no mesmo isolate
+
+async function refreshContinenteToken(env, auth) {
+    var res = await fetch(CONTINENTE_ISSUER + '/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            refresh_token: auth.refresh_token,
+            client_id: auth.client_id,
+            resource: CONTINENTE_MCP
+        })
+    });
+    var body = await res.json().catch(function () { return {}; });
+    if (!res.ok || !body.access_token) {
+        // Outro pedido pode ter rodado o refresh token entretanto: volta a ler o KV uma vez.
+        var latest = await env.CONTINENTE_KV.get(CONTINENTE_KV_KEY, 'json');
+        if (latest && latest.access_token && latest.expires_at > Date.now() + 60000) return latest.access_token;
+        throw new Error('login Continente expirado (' + (body.error || res.status) + ')');
+    }
+    var next = Object.assign({}, auth, {
+        access_token: body.access_token,
+        refresh_token: body.refresh_token || auth.refresh_token,
+        expires_at: Date.now() + (Number(body.expires_in) || 3600) * 1000,
+        updated_at: new Date().toISOString()
+    });
+    await env.CONTINENTE_KV.put(CONTINENTE_KV_KEY, JSON.stringify(next));
+    return next.access_token;
+}
+
+async function getContinenteToken(env) {
+    if (!env || !env.CONTINENTE_KV) throw new Error('Continente não configurado');
+    var auth = await env.CONTINENTE_KV.get(CONTINENTE_KV_KEY, 'json');
+    if (!auth || !auth.refresh_token) throw new Error('Continente não configurado');
+    if (auth.access_token && auth.expires_at > Date.now() + 60000) return auth.access_token;
+    if (!continenteRefreshing) {
+        continenteRefreshing = refreshContinenteToken(env, auth).finally(function () { continenteRefreshing = null; });
+    }
+    return continenteRefreshing;
+}
+
+// Faz um pedido JSON-RPC ao MCP; a resposta pode vir em JSON ou em SSE.
+async function mcpRequest(token, sessionId, message) {
+    var headers = {
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-06-18'
+    };
+    if (sessionId) headers['Mcp-Session-Id'] = sessionId;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, FETCH_TIMEOUT_MS);
+    try {
+        var res = await fetch(CONTINENTE_MCP, { method: 'POST', headers: headers, body: JSON.stringify(message), signal: controller.signal });
+        if (res.status === 401) throw new Error('login Continente recusado (401)');
+        if (!res.ok && res.status !== 202) throw new Error('MCP HTTP ' + res.status);
+        var text = await res.text();
+        var data = null;
+        if (message.id !== undefined && text) {
+            if ((res.headers.get('content-type') || '').indexOf('text/event-stream') !== -1) {
+                text.split('\n').forEach(function (line) {
+                    if (line.indexOf('data:') !== 0) return;
+                    try {
+                        var msg = JSON.parse(line.slice(5));
+                        if (msg.id === message.id) data = msg;
+                    } catch (e) { /* linha incompleta */ }
+                });
+            } else {
+                data = JSON.parse(text);
+            }
+            if (!data) throw new Error('MCP sem resposta');
+            if (data.error) throw new Error('MCP: ' + (data.error.message || 'erro'));
+        }
+        return { data: data, sessionId: res.headers.get('mcp-session-id') || sessionId };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function searchContinenteMcp(query, env) {
+    var token = await getContinenteToken(env);
+    var init = await mcpRequest(token, null, {
+        jsonrpc: '2.0', id: 1, method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'BoraAli', version: '1.0' } }
+    });
+    var sid = init.sessionId;
+    await mcpRequest(token, sid, { jsonrpc: '2.0', method: 'notifications/initialized' });
+    var call = await mcpRequest(token, sid, {
+        jsonrpc: '2.0', id: 2, method: 'tools/call',
+        params: { name: 'search_product', arguments: { query: query, limit: 20 } }
+    });
+    var result = call.data && call.data.result;
+    if (!result) return [];
+    var payload = result.structuredContent;
+    if (!payload && result.content && result.content[0] && result.content[0].text) {
+        try { payload = JSON.parse(result.content[0].text); } catch (e) { payload = null; }
+    }
+    if (result.isError || !payload) throw new Error('MCP: ' + ((result.content && result.content[0] && result.content[0].text) || 'resposta inválida').slice(0, 120));
+    if (payload.status === 'failed' || payload.status === 'needs_user_action') throw new Error('MCP: ' + (payload.summary || payload.status));
+    return dedupe((payload.results || []).filter(function (p) { return p.available !== false; }).map(function (p) {
+        return {
+            id: String(p.sku || ''),
+            name: cleanText(p.name),
+            brand: '',
+            priceCents: toCents(p.priceEur),
+            unitPrice: null,
+            size: null,
+            category: '',
+            image: p.imageUrl || null,
+            url: 'https://www.continente.pt/pesquisa/?q=' + encodeURIComponent(p.name || query)
+        };
+    }));
+}
+
 // === Pesquisa ===
 async function fetchWithTimeout(url) {
     var controller = new AbortController();
@@ -208,7 +307,7 @@ async function fetchWithTimeout(url) {
     }
 }
 
-async function searchStore(key, query, limit, ctx) {
+async function searchStore(key, query, limit, ctx, env) {
     var store = STORES[key];
     var cache = typeof caches !== 'undefined' ? caches.default : null;
     var cacheKey = new Request('https://cache.borali/' + key + '?q=' + encodeURIComponent(query.toLowerCase()));
@@ -219,9 +318,14 @@ async function searchStore(key, query, limit, ctx) {
             return { ok: true, cached: true, products: cached.slice(0, limit) };
         }
     }
-    var res = await fetchWithTimeout(store.url(query));
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    var products = store.parse(await res.text());
+    var products;
+    if (store.search) {
+        products = await store.search(query, env);
+    } else {
+        var res = await fetchWithTimeout(store.url(query));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        products = store.parse(await res.text());
+    }
     if (cache) {
         var toCache = new Response(JSON.stringify(products), {
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + CACHE_TTL_SECONDS }
@@ -232,11 +336,11 @@ async function searchStore(key, query, limit, ctx) {
     return { ok: true, products: products.slice(0, limit) };
 }
 
-export async function search(query, storeKeys, limit, ctx) {
+export async function search(query, storeKeys, limit, ctx, env) {
     var results = {};
     await Promise.all(storeKeys.map(async function (key) {
         try {
-            results[key] = await searchStore(key, query, limit, ctx);
+            results[key] = await searchStore(key, query, limit, ctx, env);
         } catch (err) {
             results[key] = { ok: false, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err) };
         }
@@ -286,7 +390,7 @@ export default {
         if (!storeKeys.length) return json({ error: 'nenhuma loja válida' }, 400, cors);
         var limit = Math.min(MAX_LIMIT, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 8));
 
-        var results = await search(query, storeKeys, limit, ctx);
+        var results = await search(query, storeKeys, limit, ctx, env);
         return json({ query: query, results: results }, 200, Object.assign({ 'Cache-Control': 'public, max-age=600' }, cors));
     }
 };
