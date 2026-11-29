@@ -78,7 +78,8 @@ function seed() {
 }
 
 const openGroup = [{ click: '.group-card' }, { wait: 300 }];
-const openExpenses = [...openGroup, { click: '.tab-btn[data-tab="expenses"]' }, { wait: 200 }];
+const openList = [...openGroup, { click: '#statPending' }, { wait: 200 }];
+const openExpenses = [...openGroup, { click: '#statBalance' }, { wait: 200 }];
 
 export default {
   entry: 'index.html',
@@ -105,18 +106,20 @@ export default {
   screens: {
     login: { label: 'Login (usar com "seed": false)' },
     groups: { label: 'Os meus grupos' },
-    list: { label: 'Lista de compras do 1.º grupo', steps: openGroup },
-    distribute: { label: 'Modal "Distribuir tarefas"', steps: [...openGroup, { click: '[data-action="open-distribute"]' }, { wait: 200 }] },
-    editItem: { label: 'Modal de editar artigo', steps: [...openGroup, { click: '.item-edit' }, { wait: 200 }] },
-    expenses: { label: 'Separador Despesas', steps: openExpenses },
+    home: { label: 'Painel do 1.º grupo', steps: openGroup },
+    list: { label: 'Lista de compras do 1.º grupo', steps: openList },
+    distribute: { label: 'Ecrã "Dividir compras"', steps: [...openGroup, { click: '#openDistributeBtn' }, { wait: 200 }] },
+    editItem: { label: 'Modal de editar artigo', steps: [...openList, { click: '#pendingItems .item-main' }, { wait: 200 }] },
+    expenses: { label: 'Despesas', steps: openExpenses },
     addExpense: { label: 'Modal de nova despesa', steps: [...openExpenses, { click: '#addExpenseBtn' }, { wait: 200 }] },
-    groupInfo: { label: 'Modal de info do grupo', steps: [...openGroup, { click: '#groupInfoBtn' }, { wait: 200 }] },
-    ai: { label: 'Assistente IA aberto', steps: [...openGroup, { click: '#aiFab' }, { wait: 200 }] },
+    groupInfo: { label: 'Modal de convite e membros', steps: [...openGroup, { click: '#groupInfoBtn' }, { wait: 200 }] },
+    ai: { label: 'Assistente IA aberto', steps: [...openList, { click: '#aiFab' }, { wait: 200 }] },
   },
 
   defaultShots: [
     { name: 'login-mobile', screen: 'login', seed: false, caption: 'Login · telemóvel' },
     { name: 'groups-mobile', screen: 'groups', caption: 'Grupos · telemóvel' },
+    { name: 'home-mobile', screen: 'home', caption: 'Painel do grupo · telemóvel' },
     { name: 'list-mobile', screen: 'list', caption: 'Lista de compras · telemóvel' },
     { name: 'expenses-mobile', screen: 'expenses', caption: 'Despesas · telemóvel' },
     { name: 'list-desktop', screen: 'list', viewport: 'desktop', caption: 'Lista de compras · computador' },
@@ -129,7 +132,8 @@ Exemplos de "seed" num shot (fundido em profundidade; null apaga):
   ida às compras ativa:  { "db": { "groups": { "g1": { "shoppingRun": { "startedAt": 0, "startedBy": "u-luis",
                             "startedByName": "Luís Piteira", "assignments": { "frutas": "u-luis", "bebidas": "u-rui" } } } } } }
   sem grupos:            { "db": { "users": { "u-luis": { "groups": null } } } }  (o ecrã "groups" espera por um elemento na lista; a mensagem vazia conta)
-Seletores úteis: .group-card, .tab-btn[data-tab=list|expenses], .item-check, .item-edit, #addItemBtn, #addExpenseBtn,
-#groupInfoBtn, #aiFab, #aiSendBtn, [data-action=open-distribute], #startRunBtn.
+Seletores úteis: .group-card, #statPending (abre a lista), #statBalance (abre as despesas), [data-goto=home|list|expenses],
+.item-check, .item-main (abre a edição), #itemName, #addItemBtn, #addExpenseBtn, #groupInfoBtn, #aiFab, #aiSendBtn,
+#openDistributeBtn, #startRunBtn, #openCreateBtn, #openJoinBtn.
 IA: "mockAI": { "parts": [{ "text": "..." }] } ou "mockAI": "texto" simula a resposta do Gemini.`,
 };

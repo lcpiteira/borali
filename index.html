@@ -3,10 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#65a30d">
+    <meta name="theme-color" content="#FFF7EF">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>BoraAli - Lista de Compras Cooperativa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -14,170 +17,262 @@
 <body>
     <div class="app">
         <!-- Loading Screen -->
-        <div class="screen" id="loadingScreen">
-            <div class="card center-card">
-                <h1>🛒 BoraAli</h1>
-                <p class="subtitle">A carregar...</p>
-                <div class="spinner"></div>
-            </div>
+        <div class="screen screen-center" id="loadingScreen">
+            <div class="brand">Bora<span>Ali</span></div>
+            <div class="spinner" aria-label="A carregar"></div>
         </div>
 
         <!-- Login Screen -->
-        <div class="screen" id="loginScreen" style="display: none;">
-            <div class="card center-card">
-                <h1>🛒 BoraAli</h1>
-                <p class="subtitle">Lista de compras cooperativa para férias</p>
-                <div class="inapp-warning" id="inappWarning" style="display:none">
-                    <p>⚠️ Estás a usar o browser do WhatsApp. O Google não permite autenticação aqui.</p>
-                    <p>Abre este link no <strong>Safari</strong> para entrar.</p>
-                    <button class="btn btn-secondary" id="openInSafariBtn">Abrir no Safari</button>
+        <div class="screen screen-center" id="loginScreen" style="display: none;">
+            <div class="login-wrap">
+                <div class="login-hero">
+                    <div class="brand">Bora<span>Ali</span></div>
+                    <p>A lista de compras e as contas das férias, partilhadas com o grupo.</p>
                 </div>
-                <button class="btn btn-google" id="googleLogin">
-                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                <div class="inapp-warning" id="inappWarning" style="display:none">
+                    <p>Estás a usar o browser do WhatsApp. O Google não permite iniciar sessão aqui.</p>
+                    <p>Abre este link no <strong>Safari</strong> para entrar.</p>
+                    <button class="btn btn-outline" id="openInSafariBtn">Abrir no Safari</button>
+                </div>
+                <button class="btn-google" id="googleLogin">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
                     Entrar com Google
                 </button>
-                <div class="auth-divider"><span>ou</span></div>
-                <!-- Email Login Form -->
+                <div class="auth-divider"><span>ou com email</span></div>
                 <div id="emailLoginForm" class="email-auth-form">
-                    <input type="text" id="authName" class="input" placeholder="Nome (só no registo)" autocomplete="name">
-                    <input type="email" id="authEmail" class="input" placeholder="Email" autocomplete="email" required>
-                    <input type="password" id="authPassword" class="input" placeholder="Password (mín. 6 caracteres)" autocomplete="current-password" required>
+                    <input type="text" id="authName" class="input" placeholder="Nome (só para criar conta)" autocomplete="name" aria-label="Nome">
+                    <input type="email" id="authEmail" class="input" placeholder="Email" autocomplete="email" required aria-label="Email">
+                    <input type="password" id="authPassword" class="input" placeholder="Password (mín. 6 caracteres)" autocomplete="current-password" required aria-label="Password">
                     <button class="btn btn-primary btn-full" id="emailLoginBtn">Entrar</button>
-                    <button class="btn btn-secondary btn-full" id="emailRegisterBtn">Criar conta</button>
-                    <button class="btn-link" id="forgotPasswordBtn">Esqueci a password</button>
+                    <button class="btn btn-outline btn-full" id="emailRegisterBtn">Criar conta</button>
+                    <button class="btn-link" id="forgotPasswordBtn">Esqueci-me da password</button>
                 </div>
-                <p class="login-note">Gratuito • Colaborativo</p>
+                <p class="login-note">Gratuito e colaborativo</p>
             </div>
         </div>
 
         <!-- Groups Screen -->
-        <div class="screen" id="groupsScreen" style="display: none;">
-            <div class="container">
-                <div class="screen-header">
-                    <h1>🛒 Os meus grupos</h1>
-                    <div class="header-actions">
-                        <span class="user-name" id="userNameGroups"></span>
-                        <button class="btn-link" id="logoutBtnGroups">Sair</button>
+        <div class="screen groups-screen" id="groupsScreen" style="display: none;">
+            <div class="groups-header">
+                <h1 class="display">Olá, <span id="userNameGroups"></span></h1>
+                <button class="avatar-btn" id="accountBtn" aria-label="A tua conta"></button>
+            </div>
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-value" id="statsPendingValue">0</div>
+                    <div class="stat-label">por comprar</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statsBalanceValue">0,00 €</div>
+                    <div class="stat-label" id="statsBalanceLabel">o teu saldo</div>
+                </div>
+            </div>
+            <div class="section-head">
+                <h2>Os teus grupos</h2>
+                <button class="btn-link" id="openJoinBtn">Tenho um código</button>
+            </div>
+            <div class="groups-list" id="groupsList"></div>
+            <div class="bottom-bar">
+                <button class="btn btn-primary btn-lg" id="openCreateBtn">+ Novo grupo</button>
+            </div>
+        </div>
+
+        <!-- Group Screen (painel, lista e despesas) -->
+        <div class="screen group-screen" id="listScreen" style="display: none;">
+            <div class="top-bar">
+                <button class="icon-btn" id="backToGroups" aria-label="Voltar">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+                </button>
+                <span class="top-bar-title" id="topBarTitle"></span>
+                <button class="pill-btn" id="groupInfoBtn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 3v12M8 7l4-4 4 4"/></svg>
+                    Convidar
+                </button>
+            </div>
+
+            <!-- Painel do grupo -->
+            <div class="view view-home" id="viewHome">
+                <div class="view-head">
+                    <h1 class="page-title" id="groupTitle">Grupo</h1>
+                    <div class="members-line">
+                        <div class="avatars" id="homeAvatars"></div>
+                        <span id="homeMembersText"></span>
                     </div>
                 </div>
-                <div class="groups-list" id="groupsList"></div>
-                <div class="groups-actions">
-                    <div class="action-row">
-                        <input type="text" id="newGroupName" placeholder="Nome do grupo (ex: Férias Algarve)" class="input-field">
-                        <button class="btn btn-primary" id="createGroupBtn">+ Criar</button>
+                <div id="homeRunBanner"></div>
+                <div class="home-stats">
+                    <button class="stat-tile" id="statPending" data-goto="list"></button>
+                    <button class="stat-tile coral" id="statBalance" data-goto="expenses"></button>
+                </div>
+                <div class="section-row">
+                    <h2 id="homeItemsTitle">Por comprar</h2>
+                    <button class="btn-link" data-goto="list">Ver lista toda</button>
+                </div>
+                <div class="items-list" id="homeItems"></div>
+                <div class="section-row">
+                    <h2>Última despesa</h2>
+                    <button class="btn-link" data-goto="expenses">Ver todas</button>
+                </div>
+                <div id="homeExpense"></div>
+                <div class="bottom-bar" id="homeBar">
+                    <button class="btn btn-outline btn-lg" id="openDistributeBtn">Dividir compras</button>
+                    <button class="btn btn-dark btn-lg" id="homeAddBtn">+ Adicionar</button>
+                </div>
+            </div>
+
+            <!-- Lista de compras -->
+            <div class="view view-list" id="viewList" style="display:none;">
+                <div class="view-head">
+                    <div class="list-title-row">
+                        <h1 class="page-title">Lista de compras</h1>
+                        <button class="pill-btn btn-prices" id="openPricesBtn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 011-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg>
+                            Preços
+                        </button>
                     </div>
-                    <div class="divider"><span>ou</span></div>
-                    <div class="action-row">
-                        <input type="text" id="joinCode" placeholder="Código de convite" class="input-field" maxlength="6" style="text-transform: uppercase;">
-                        <button class="btn btn-secondary" id="joinGroupBtn">Juntar</button>
-                    </div>
+                    <div class="list-progress" id="listProgress"></div>
+                </div>
+                <div id="runBar"></div>
+                <div class="chip-row" id="listChips"></div>
+                <div class="items-list" id="pendingItems"></div>
+                <div class="checked-head" id="checkedHead">
+                    <button class="checked-toggle" id="checkedToggle" aria-expanded="false">
+                        <span>Comprado (<span id="checkedCount">0</span>)</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                    </button>
+                    <button class="btn-link btn-clear" id="clearCheckedBtn" style="display:none;">Limpar comprados</button>
+                </div>
+                <div class="items-list" id="checkedItems" style="display:none;"></div>
+
+                <div class="add-bar" id="addItemForm">
+                    <button class="ai-btn" id="aiFab" aria-label="Assistente de compras">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+                    </button>
+                    <label class="add-input">
+                        <span class="sr-only">Adicionar artigo</span>
+                        <input type="text" id="itemName" placeholder="Adicionar… ex: 2 kg arroz" autocomplete="off" enterkeyhint="done">
+                        <button class="add-submit" id="addItemBtn" aria-label="Adicionar à lista">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                        </button>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Despesas -->
+            <div class="view view-expenses" id="viewExpenses" style="display:none;">
+                <div class="view-head">
+                    <h1 class="page-title">Despesas</h1>
+                </div>
+                <div id="balanceSummary"></div>
+                <div id="peopleSection">
+                    <div class="section-row"><h2>Saldo de cada um</h2></div>
+                    <div class="people-row" id="peopleBalances"></div>
+                </div>
+                <div class="section-row">
+                    <h2>Todas as despesas</h2>
+                    <span class="muted" id="expensesCount">0</span>
+                </div>
+                <div class="expenses-list" id="expensesList"></div>
+                <div class="bottom-bar" id="addExpenseBar">
+                    <button class="btn btn-dark btn-lg" id="addExpenseBtn">+ Nova despesa</button>
                 </div>
             </div>
         </div>
 
-        <!-- Shopping List Screen -->
-        <div class="screen" id="listScreen" style="display: none;">
-            <div class="container">
-                <div class="screen-header">
-                    <div class="header-left">
-                        <button class="btn-back" id="backToGroups">←</button>
-                        <h1 id="groupTitle">Lista</h1>
+        <!-- Create Group Modal -->
+        <div class="modal-overlay" id="createGroupModal" style="display: none;">
+            <div class="modal" role="dialog" aria-labelledby="createGroupTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="createGroupTitle">Novo grupo</h2>
+                        <p class="modal-sub">Dá-lhe um nome. Depois partilhas o código com quem vai contigo.</p>
                     </div>
-                    <div class="header-actions">
-                        <button class="btn-icon" id="groupInfoBtn" title="Info do grupo">ℹ️</button>
-                    </div>
+                    <button class="btn-close" data-close aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
-
-                <!-- Tab Nav -->
-                <nav class="tab-nav" id="tabNav">
-                    <button class="tab-btn active" data-tab="list">🛒 Lista</button>
-                    <button class="tab-btn" data-tab="expenses">💰 Despesas</button>
-                </nav>
-
-                <!-- List View -->
-                <div class="view view-list" id="viewList">
-                    <!-- Run Bar (beneath header) -->
-                    <div class="run-bar" id="runBar"></div>
-
-                    <!-- Items List -->
-                    <div class="items-section">
-                        <div class="items-header">
-                            <h2>🧾 Por comprar</h2>
-                            <span class="items-count" id="pendingCount">0</span>
-                            <button class="btn-link btn-prices" id="openPricesBtn">💰 Preços</button>
-                        </div>
-                        <div class="items-list" id="pendingItems"></div>
+                <div class="modal-body">
+                    <div class="info-section">
+                        <label class="edit-label" for="newGroupName">Nome do grupo</label>
+                        <input type="text" id="newGroupName" class="input-field" placeholder="Férias no Algarve" autocomplete="off">
                     </div>
-
-                    <div class="items-section checked-section">
-                        <div class="items-header">
-                            <h2>✅ Comprado</h2>
-                            <span class="items-count" id="checkedCount">0</span>
-                            <button class="btn-link btn-clear" id="clearCheckedBtn" style="display:none;">Limpar</button>
-                        </div>
-                        <div class="items-list" id="checkedItems"></div>
-                    </div>
-                </div>
-
-                <!-- Expenses View -->
-                <div class="view view-expenses" id="viewExpenses" style="display:none;">
-                    <div class="balance-summary" id="balanceSummary"></div>
-                    <div class="expenses-section">
-                        <div class="items-header">
-                            <h2>💰 Despesas</h2>
-                            <span class="items-count" id="expensesCount">0</span>
-                        </div>
-                        <div class="expenses-list" id="expensesList"></div>
-                    </div>
+                    <button class="btn btn-primary btn-full btn-lg" id="createGroupBtn">Criar grupo</button>
                 </div>
             </div>
+        </div>
 
-            <!-- Add Item Form (sticky bottom, list tab) -->
-            <div class="add-item-form" id="addItemForm">
-                <div class="add-item-row">
-                    <input type="text" id="itemName" placeholder="Artigo (ex: Leite)" class="input-field">
+        <!-- Join Group Modal -->
+        <div class="modal-overlay" id="joinGroupModal" style="display: none;">
+            <div class="modal" role="dialog" aria-labelledby="joinGroupTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="joinGroupTitle">Entrar num grupo</h2>
+                        <p class="modal-sub">Escreve o código de 6 letras que te enviaram.</p>
+                    </div>
+                    <button class="btn-close" data-close aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
-                <div class="add-item-row add-item-row-secondary">
-                    <select id="itemCategory" class="input-field input-select"></select>
-                    <input type="number" id="itemQty" placeholder="Qtd" class="input-field input-small" min="1" value="1">
-                    <input type="text" id="itemUnit" placeholder="un" class="input-field input-tiny">
-                    <button class="btn btn-primary" id="addItemBtn">+</button>
+                <div class="modal-body">
+                    <div class="info-section">
+                        <label class="edit-label" for="joinCode">Código de convite</label>
+                        <input type="text" id="joinCode" class="input-field input-code" placeholder="ABC123" maxlength="6" autocomplete="off" autocapitalize="characters">
+                    </div>
+                    <button class="btn btn-primary btn-full btn-lg" id="joinGroupBtn">Entrar</button>
                 </div>
             </div>
+        </div>
 
-            <!-- Add Expense Button (sticky bottom, expenses tab) -->
-            <div class="add-expense-bar" id="addExpenseBar" style="display:none;">
-                <button class="btn btn-primary btn-add-expense" id="addExpenseBtn">+ Nova despesa</button>
+        <!-- Account Modal -->
+        <div class="modal-overlay" id="accountModal" style="display: none;">
+            <div class="modal" role="dialog" aria-labelledby="accountName">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="accountName">Conta</h2>
+                        <p class="modal-sub" id="accountEmail"></p>
+                    </div>
+                    <button class="btn-close" data-close aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <button class="btn btn-outline btn-full" id="logoutBtnGroups">Terminar sessão</button>
+                </div>
             </div>
         </div>
 
         <!-- Group Info Modal -->
         <div class="modal-overlay" id="groupInfoModal" style="display: none;">
-            <div class="modal">
+            <div class="modal" role="dialog" aria-labelledby="modalGroupName">
                 <div class="modal-header">
-                    <h2 id="modalGroupName">Grupo</h2>
-                    <button class="btn-close" id="closeModal">✕</button>
+                    <div>
+                        <h2 id="modalGroupName">Grupo</h2>
+                        <p class="modal-sub">Convida pessoas e gere o grupo.</p>
+                    </div>
+                    <button class="btn-close" id="closeModal" aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div class="info-section">
-                        <h3>📋 Código de convite</h3>
+                        <h3>Código de convite</h3>
                         <div class="code-display">
                             <span id="groupCode">------</span>
                             <button class="btn-copy" id="copyCodeBtn">Copiar</button>
                         </div>
-                        <button class="btn btn-share" id="shareCodeBtn">📤 Partilhar convite</button>
-                        <p class="info-note">Partilha este código para outros se juntarem</p>
+                        <button class="btn btn-teal btn-share" id="shareCodeBtn">Partilhar convite</button>
                     </div>
                     <div class="info-section">
-                        <h3>👥 Membros</h3>
+                        <h3>Membros</h3>
                         <div class="members-list" id="membersList"></div>
                     </div>
-                    <div class="info-section master-only" id="masterSection" style="display:none;">
-                        <h3>⚙️ Administração</h3>
-                        <button class="btn btn-danger" id="deleteGroupBtn">Eliminar grupo</button>
-                    </div>
-                    <div class="info-section" id="leaveSection">
-                        <button class="btn btn-secondary" id="leaveGroupBtn">Sair do grupo</button>
+                    <div class="info-section group-actions">
+                        <div id="leaveSection">
+                            <button class="btn btn-outline btn-full" id="leaveGroupBtn">Sair do grupo</button>
+                        </div>
+                        <div id="masterSection" style="display:none;">
+                            <button class="btn btn-danger btn-full" id="deleteGroupBtn">Eliminar grupo</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -185,34 +280,38 @@
 
         <!-- Transfer Admin Modal -->
         <div class="modal-overlay" id="transferAdminModal" style="display: none;">
-            <div class="modal">
+            <div class="modal" role="dialog">
                 <div class="modal-header">
-                    <h2>Transferir administração</h2>
-                    <button class="btn-close" id="closeTransferAdminModal">✕</button>
+                    <div>
+                        <h2>Passar a administração</h2>
+                        <p class="modal-sub">Escolhe quem fica como administrador antes de saíres.</p>
+                    </div>
+                    <button class="btn-close" id="closeTransferAdminModal" aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div class="info-section">
-                        <p class="info-note">Escolhe quem fica como administrador antes de saíres.</p>
                         <div class="transfer-candidates" id="transferCandidatesList"></div>
                     </div>
-                    <div class="info-section">
-                        <button class="btn btn-primary" id="confirmTransferBtn">Transferir e sair</button>
-                    </div>
+                    <button class="btn btn-primary btn-full" id="confirmTransferBtn">Passar e sair</button>
                 </div>
             </div>
         </div>
 
         <!-- Expense Modal (add/edit) -->
         <div class="modal-overlay" id="expenseModal" style="display: none;">
-            <div class="modal">
+            <div class="modal" role="dialog" aria-labelledby="expenseModalTitle">
                 <div class="modal-header">
                     <h2 id="expenseModalTitle">Nova despesa</h2>
-                    <button class="btn-close" id="closeExpenseModal">✕</button>
+                    <button class="btn-close" id="closeExpenseModal" aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div class="info-section">
                         <label class="edit-label" for="expenseDescription">Descrição</label>
-                        <input type="text" id="expenseDescription" class="input-field" placeholder="Ex: Jantar Algarve">
+                        <input type="text" id="expenseDescription" class="input-field" placeholder="Jantar no Rei das Praias">
                     </div>
                     <div class="info-section edit-qty-row">
                         <div class="edit-qty-col">
@@ -225,16 +324,16 @@
                         </div>
                     </div>
                     <div class="info-section">
-                        <label class="edit-label">Quem pagou</label>
+                        <span class="edit-label">Quem pagou</span>
                         <div class="expense-payer-list" id="expensePayerList"></div>
                     </div>
                     <div class="info-section">
-                        <label class="edit-label">Dividir entre <button type="button" class="btn-link select-all-link" id="expenseSelectAll">selecionar todos</button></label>
+                        <span class="edit-label">Dividir entre <button type="button" class="btn-link select-all-link" id="expenseSelectAll">todos / ninguém</button></span>
                         <div class="expense-participants-list" id="expenseParticipantsList"></div>
                         <p class="info-note" id="expenseShareNote"></p>
                     </div>
-                    <div class="info-section expense-actions">
-                        <button class="btn btn-secondary" id="deleteExpenseBtn" style="display:none;">Apagar</button>
+                    <div class="info-section modal-actions">
+                        <button class="btn btn-danger" id="deleteExpenseBtn" style="display:none;">Apagar</button>
                         <button class="btn btn-primary" id="saveExpenseBtn">Guardar</button>
                     </div>
                 </div>
@@ -243,10 +342,12 @@
 
         <!-- Settle-up Modal -->
         <div class="modal-overlay" id="settleModal" style="display: none;">
-            <div class="modal">
+            <div class="modal" role="dialog">
                 <div class="modal-header">
                     <h2>Marcar como pago</h2>
-                    <button class="btn-close" id="closeSettleModal">✕</button>
+                    <button class="btn-close" id="closeSettleModal" aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div class="info-section">
@@ -255,34 +356,32 @@
                     <div class="info-section">
                         <label class="edit-label" for="settleAmount">Valor pago (€)</label>
                         <input type="text" inputmode="decimal" id="settleAmount" class="input-field" placeholder="0,00">
-                        <p class="info-note">Por defeito o saldo total entre vocês. Editas se queres só uma parte.</p>
+                        <p class="info-note">Por defeito é o saldo todo entre vocês. Muda o valor se foi só uma parte.</p>
                     </div>
-                    <div class="info-section">
-                        <button class="btn btn-primary" id="confirmSettleBtn">Confirmar</button>
-                    </div>
+                    <button class="btn btn-primary btn-full" id="confirmSettleBtn">Confirmar</button>
                 </div>
             </div>
         </div>
 
-        <!-- Distribute Tasks Modal -->
+        <!-- Distribute ("Dividir compras") -->
         <div class="modal-overlay" id="distributeModal" style="display: none;">
-            <div class="modal">
+            <div class="modal modal-full" role="dialog" aria-labelledby="distributeTitle">
                 <div class="modal-header">
-                    <h2>🛒 Distribuir tarefas</h2>
-                    <button class="btn-close" id="closeDistributeModal">✕</button>
+                    <div>
+                        <h2 id="distributeTitle">Dividir compras</h2>
+                        <p class="modal-sub">Quem vai às compras? Toca numa categoria para a passar a outra pessoa.</p>
+                    </div>
+                    <button class="btn-close" id="closeDistributeModal" aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div class="info-section">
-                        <h3>Quem vai às compras?</h3>
                         <div class="shoppers-list" id="shoppersList"></div>
                     </div>
-                    <div class="info-section">
-                        <h3>Atribuição por categoria</h3>
-                        <div class="assignments-list" id="assignmentsList"></div>
-                        <p class="info-note">Toca num chip para mudar de pessoa.</p>
-                    </div>
-                    <div class="info-section">
-                        <button class="btn btn-primary" id="startRunBtn">Começar compras</button>
+                    <div class="assignments-list" id="assignmentsList"></div>
+                    <div class="distribute-footer">
+                        <button class="btn btn-primary btn-full btn-lg" id="startRunBtn">Começar compras</button>
                     </div>
                 </div>
             </div>
@@ -290,20 +389,27 @@
 
         <!-- Price Compare Modal -->
         <div class="modal-overlay" id="pricesModal" style="display: none;">
-            <div class="modal modal-prices">
+            <div class="modal modal-prices" role="dialog">
                 <div class="modal-header">
-                    <h2>💰 Comparar preços</h2>
-                    <button class="btn-close" id="closePricesModal">✕</button>
+                    <div>
+                        <h2>Comparar preços</h2>
+                        <p class="modal-sub">Estimativa do total da lista em cada supermercado.</p>
+                    </div>
+                    <button class="btn-close" id="closePricesModal" aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div class="info-section">
-                        <h3>🏪 Supermercados do grupo</h3>
+                        <h3>Supermercados do grupo</h3>
                         <div class="store-chips" id="storeChips"></div>
                         <p class="info-note">Escolham onde costumam ir. Fica guardado para todo o grupo.</p>
                     </div>
                     <div class="info-section price-search-row">
-                        <input type="text" id="priceSearchInput" class="input-field" placeholder="Pesquisar um produto (ex: azeite)">
-                        <button class="btn btn-primary" id="priceSearchBtn">🔍</button>
+                        <input type="text" id="priceSearchInput" class="input-field" placeholder="Pesquisar um produto (ex: azeite)" aria-label="Pesquisar produto">
+                        <button class="add-submit" id="priceSearchBtn" aria-label="Pesquisar">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                        </button>
                     </div>
                     <div class="prices-content" id="pricesContent"></div>
                 </div>
@@ -312,10 +418,12 @@
 
         <!-- Edit Item Modal -->
         <div class="modal-overlay" id="editItemModal" style="display: none;">
-            <div class="modal">
+            <div class="modal" role="dialog">
                 <div class="modal-header">
                     <h2>Editar artigo</h2>
-                    <button class="btn-close" id="closeEditModal">✕</button>
+                    <button class="btn-close" id="closeEditModal" aria-label="Fechar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div class="info-section">
@@ -336,7 +444,8 @@
                             <input type="text" id="editItemUnit" class="input-field" placeholder="un">
                         </div>
                     </div>
-                    <div class="info-section">
+                    <div class="info-section modal-actions">
+                        <button class="btn btn-danger" id="deleteItemBtn">Apagar</button>
                         <button class="btn btn-primary" id="saveEditBtn">Guardar</button>
                     </div>
                 </div>
@@ -344,29 +453,30 @@
         </div>
 
         <!-- Toast -->
-        <div class="toast" id="toast"></div>
-
-        <!-- AI FAB -->
-        <button class="ai-fab" id="aiFab" style="display:none;" title="Assistente IA">🤖</button>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
         <!-- AI Chat Drawer -->
         <div class="ai-drawer" id="aiDrawer" style="display:none;">
             <div class="ai-drawer-header">
-                <span>🤖 Assistente de Compras</span>
-                <button class="btn-close" id="aiDrawerClose">✕</button>
+                <span>Assistente de compras</span>
+                <button class="btn-close" id="aiDrawerClose" aria-label="Fechar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
             </div>
             <div class="ai-messages" id="aiMessages">
-                <div class="ai-bubble bot">Olá! Sou o assistente do BoraAli. Posso sugerir artigos para as férias e adicioná-los directamente à lista. O que precisas? 🛒</div>
+                <div class="ai-bubble bot">Olá! Posso sugerir artigos para as férias e pô-los diretamente na lista. O que precisas?</div>
             </div>
             <div class="ai-quick-btns">
-                <button class="ai-quick-btn" data-prompt="Sugere uma lista de compras completa para umas férias de praia de 1 semana para 4 pessoas e adiciona à lista">🏖️ Férias de praia</button>
-                <button class="ai-quick-btn" data-prompt="Sugere produtos de higiene e limpeza essenciais para férias e adiciona à lista">🧴 Higiene</button>
-                <button class="ai-quick-btn" data-prompt="O que falta na lista que é essencial para férias?">🔍 O que falta?</button>
-                <button class="ai-quick-btn" data-prompt="Sugere snacks e bebidas para a viagem e adiciona à lista">🍿 Snacks</button>
+                <button class="ai-quick-btn" data-prompt="Sugere uma lista de compras completa para umas férias de praia de 1 semana para 4 pessoas e adiciona à lista">Férias de praia</button>
+                <button class="ai-quick-btn" data-prompt="Sugere produtos de higiene e limpeza essenciais para férias e adiciona à lista">Higiene e limpeza</button>
+                <button class="ai-quick-btn" data-prompt="O que falta na lista que é essencial para férias?">O que falta?</button>
+                <button class="ai-quick-btn" data-prompt="Sugere snacks e bebidas para a viagem e adiciona à lista">Snacks e bebidas</button>
             </div>
             <div class="ai-input-row">
-                <input type="text" id="aiInput" placeholder="Pergunta algo..." class="input-field">
-                <button class="btn btn-primary" id="aiSendBtn">↑</button>
+                <input type="text" id="aiInput" placeholder="Pergunta algo…" class="input-field" aria-label="Mensagem para o assistente">
+                <button class="add-submit" id="aiSendBtn" aria-label="Enviar">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </button>
             </div>
         </div>
     </div>
