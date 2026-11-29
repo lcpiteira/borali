@@ -17,19 +17,49 @@
 
     // === Categories ===
     const CATEGORIES = [
-        { key: 'frutas',     label: 'Frutas e Vegetais', emoji: '🥦' },
-        { key: 'lacticinios', label: 'Lacticínios',       emoji: '🥛' },
-        { key: 'padaria',    label: 'Padaria',           emoji: '🍞' },
-        { key: 'carne',      label: 'Carne e Peixe',     emoji: '🥩' },
-        { key: 'mercearia',  label: 'Mercearia',         emoji: '🥫' },
-        { key: 'bebidas',    label: 'Bebidas',           emoji: '🥤' },
-        { key: 'higiene',    label: 'Higiene',           emoji: '🧴' },
-        { key: 'limpeza',    label: 'Limpeza',           emoji: '🧼' },
-        { key: 'congelados', label: 'Congelados',        emoji: '🥶' },
-        { key: 'outros',     label: 'Outros',            emoji: '📦' }
+        { key: 'frutas',     label: 'Frutas e Vegetais', short: 'Frutas e vegetais', emoji: '🥦' },
+        { key: 'lacticinios', label: 'Lacticínios',      short: 'Lacticínios',       emoji: '🥛' },
+        { key: 'padaria',    label: 'Padaria',           short: 'Padaria',           emoji: '🍞' },
+        { key: 'carne',      label: 'Carne e Peixe',     short: 'Carne e peixe',     emoji: '🥩' },
+        { key: 'mercearia',  label: 'Mercearia',         short: 'Mercearia',         emoji: '🥫' },
+        { key: 'bebidas',    label: 'Bebidas',           short: 'Bebidas',           emoji: '🥤' },
+        { key: 'higiene',    label: 'Higiene',           short: 'Higiene',           emoji: '🧴' },
+        { key: 'limpeza',    label: 'Limpeza',           short: 'Limpeza',           emoji: '🧼' },
+        { key: 'congelados', label: 'Congelados',        short: 'Congelados',        emoji: '🥶' },
+        { key: 'outros',     label: 'Outros',            short: 'Outros',            emoji: '📦' }
     ];
     const CATEGORY_BY_KEY = CATEGORIES.reduce(function (acc, c) { acc[c.key] = c; return acc; }, {});
+    const CATEGORY_ORDER = CATEGORIES.reduce(function (acc, c, i) { acc[c.key] = i; return acc; }, {});
     function getCategory(key) { return CATEGORY_BY_KEY[key] || CATEGORY_BY_KEY.outros; }
+
+    // Ícones de linha (SVG 24x24) por categoria
+    const CATEGORY_ICONS = {
+        frutas: '<path d="M12 7c-2-2-6-1.5-6.5 2.5C5 14 8 20 12 20s7-6 6.5-10.5C18 5.5 14 5 12 7z"/><path d="M12 7c0-2 1-3.5 3-4"/>',
+        lacticinios: '<path d="M8 3h8v3l2 3v12H6V9l2-3z"/><path d="M6 12h12"/>',
+        padaria: '<path d="M5 11a4 4 0 014-4h6a4 4 0 012 7.5V19H7v-4.5A4 4 0 015 11z"/><path d="M10 11v4M14 11v4"/>',
+        carne: '<path d="M3 12c3-4 8-5 12-3l4-3v12l-4-3c-4 2-9 1-12-3z"/><circle cx="8" cy="11" r="0.6"/>',
+        mercearia: '<rect x="6" y="5" width="12" height="15" rx="2"/><path d="M6 9h12M6 16h12"/>',
+        bebidas: '<path d="M9 3h6v4l2 3v10a1 1 0 01-1 1H8a1 1 0 01-1-1V10l2-3z"/><path d="M7 13h10"/>',
+        higiene: '<path d="M9 9h6v11a1 1 0 01-1 1h-4a1 1 0 01-1-1z"/><path d="M12 9V5h4M10 5h2"/>',
+        limpeza: '<path d="M8 10h6l1 10H7z"/><path d="M9 10V6h4l3 2M17 4l2-1M17.5 7.5h2"/>',
+        congelados: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',
+        outros: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
+    };
+    const ICON_CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+
+    // Palavras (sem acentos) para adivinhar a categoria de um artigo novo. A ordem conta.
+    const CATEGORY_KEYWORDS = [
+        { key: 'mercearia', words: ['batata frita', 'batatas fritas', 'manteiga de amendoim', 'leite de coco', 'tostas'] },
+        { key: 'congelados', words: ['gelado', 'congelado', 'congelada', 'pizza', 'douradinho'] },
+        { key: 'bebidas', words: ['agua', 'sumo', 'cerveja', 'vinho', 'refrigerante', 'cola', 'coca cola', 'gin', 'vodka', 'whisky', 'tonica', 'espumante', 'champanhe', 'gelo', 'ice tea', 'licor', 'sangria', 'bebida'] },
+        { key: 'lacticinios', words: ['leite', 'iogurte', 'queijo', 'manteiga', 'natas', 'ovo', 'requeijao', 'kefir'] },
+        { key: 'padaria', words: ['pao', 'paes', 'baguete', 'broa', 'croissant', 'bolo', 'tosta', 'torrada', 'papo seco', 'carcaca', 'travesseiro', 'pao de forma'] },
+        { key: 'carne', words: ['frango', 'carne', 'porco', 'vaca', 'bife', 'hamburguer', 'salsicha', 'chourico', 'fiambre', 'presunto', 'bacon', 'peixe', 'sardinha', 'bacalhau', 'dourada', 'robalo', 'camarao', 'lula', 'polvo', 'peru', 'entrecosto', 'febra', 'picanha', 'costeleta', 'carapau', 'salmao'] },
+        { key: 'frutas', words: ['banana', 'maca', 'pera', 'laranja', 'limao', 'limoes', 'tomate', 'alface', 'cebola', 'alho', 'batata', 'cenoura', 'pepino', 'pimento', 'fruta', 'morango', 'uva', 'melancia', 'melao', 'abacate', 'salada', 'courgette', 'espinafre', 'brocolo', 'couve', 'legume', 'kiwi', 'ananas', 'manga', 'pessego', 'cogumelo', 'cereja'] },
+        { key: 'higiene', words: ['protetor', 'protetor solar', 'champo', 'gel de banho', 'sabonete', 'pasta de dentes', 'escova de dentes', 'desodorizante', 'papel higienico', 'lenco', 'penso', 'fralda', 'creme', 'after sun', 'repelente', 'cotonete', 'toalhita'] },
+        { key: 'limpeza', words: ['detergente', 'lixivia', 'esponja', 'saco do lixo', 'sacos do lixo', 'guardanapo', 'rolo de cozinha', 'papel de cozinha', 'pano', 'amaciador', 'multiusos', 'pastilhas', 'limpa vidros', 'papel de aluminio', 'pelicula'] },
+        { key: 'mercearia', words: ['arroz', 'massa', 'esparguete', 'feijao', 'grao', 'azeite', 'oleo', 'vinagre', 'sal', 'acucar', 'farinha', 'cafe', 'cha', 'cereais', 'atum', 'conserva', 'molho', 'ketchup', 'maionese', 'mostarda', 'bolacha', 'chocolate', 'batata frita', 'pipoca', 'mel', 'compota', 'tremoco', 'amendoim', 'snack', 'oregaos', 'tostas', 'nutella', 'manteiga de amendoim'] }
+    ];
 
     // === State ===
     let db = null;
@@ -41,7 +71,6 @@
     let currentRun = null;
     let currentItems = {};
     let currentMembers = {};
-    let viewMode = 'mine'; // 'all' | 'mine' (only when run is active)
     let listeners = [];
     let gisTokenClient = null;
     const GEMINI_MODEL = 'gemini-2.5-flash';
@@ -63,24 +92,48 @@
     const googleLoginBtn = document.getElementById('googleLogin');
     const logoutBtnGroups = document.getElementById('logoutBtnGroups');
     const userNameGroupsEl = document.getElementById('userNameGroups');
+    const accountBtn = document.getElementById('accountBtn');
+    const accountModal = document.getElementById('accountModal');
+    const statsPendingValueEl = document.getElementById('statsPendingValue');
+    const statsBalanceValueEl = document.getElementById('statsBalanceValue');
+    const statsBalanceLabelEl = document.getElementById('statsBalanceLabel');
     const groupsListEl = document.getElementById('groupsList');
+    const createGroupModal = document.getElementById('createGroupModal');
+    const joinGroupModal = document.getElementById('joinGroupModal');
     const newGroupNameEl = document.getElementById('newGroupName');
     const createGroupBtn = document.getElementById('createGroupBtn');
     const joinCodeEl = document.getElementById('joinCode');
     const joinGroupBtn = document.getElementById('joinGroupBtn');
     const backToGroupsBtn = document.getElementById('backToGroups');
+    const topBarTitleEl = document.getElementById('topBarTitle');
     const groupTitleEl = document.getElementById('groupTitle');
     const groupInfoBtn = document.getElementById('groupInfoBtn');
     const itemNameEl = document.getElementById('itemName');
-    const itemQtyEl = document.getElementById('itemQty');
-    const itemUnitEl = document.getElementById('itemUnit');
-    const itemCategoryEl = document.getElementById('itemCategory');
     const addItemBtn = document.getElementById('addItemBtn');
     const pendingItemsEl = document.getElementById('pendingItems');
     const checkedItemsEl = document.getElementById('checkedItems');
-    const pendingCountEl = document.getElementById('pendingCount');
     const checkedCountEl = document.getElementById('checkedCount');
+    const checkedHeadEl = document.getElementById('checkedHead');
+    const checkedToggleBtn = document.getElementById('checkedToggle');
     const clearCheckedBtn = document.getElementById('clearCheckedBtn');
+    const listProgressEl = document.getElementById('listProgress');
+    const listChipsEl = document.getElementById('listChips');
+
+    // === Group home (painel) DOM ===
+    const viewHomeEl = document.getElementById('viewHome');
+    const homeAvatarsEl = document.getElementById('homeAvatars');
+    const homeMembersTextEl = document.getElementById('homeMembersText');
+    const homeRunBannerEl = document.getElementById('homeRunBanner');
+    const statPendingEl = document.getElementById('statPending');
+    const statBalanceEl = document.getElementById('statBalance');
+    const homeItemsTitleEl = document.getElementById('homeItemsTitle');
+    const homeItemsEl = document.getElementById('homeItems');
+    const homeExpenseEl = document.getElementById('homeExpense');
+    const openDistributeBtn = document.getElementById('openDistributeBtn');
+    const homeAddBtn = document.getElementById('homeAddBtn');
+    let activeView = 'home'; // 'home' | 'list' | 'expenses'
+    let listFilter = 'all'; // 'all' | 'mine' | chave de categoria
+    let showChecked = false;
     const runBarEl = document.getElementById('runBar');
     const distributeModal = document.getElementById('distributeModal');
     const closeDistributeModalBtn = document.getElementById('closeDistributeModal');
@@ -98,6 +151,7 @@
     const editItemUnitEl = document.getElementById('editItemUnit');
     const editItemCategoryEl = document.getElementById('editItemCategory');
     const saveEditBtn = document.getElementById('saveEditBtn');
+    const deleteItemBtn = document.getElementById('deleteItemBtn');
     let editingItemId = null;
     const modalGroupNameEl = document.getElementById('modalGroupName');
     const groupCodeEl = document.getElementById('groupCode');
@@ -116,13 +170,12 @@
     const toastEl = document.getElementById('toast');
 
     // === Expenses DOM ===
-    const tabNavEl = document.getElementById('tabNav');
     const viewListEl = document.getElementById('viewList');
     const viewExpensesEl = document.getElementById('viewExpenses');
-    const addItemFormEl = document.getElementById('addItemForm');
-    const addExpenseBarEl = document.getElementById('addExpenseBar');
     const addExpenseBtn = document.getElementById('addExpenseBtn');
     const balanceSummaryEl = document.getElementById('balanceSummary');
+    const peopleSectionEl = document.getElementById('peopleSection');
+    const peopleBalancesEl = document.getElementById('peopleBalances');
     const expensesListEl = document.getElementById('expensesList');
     const expensesCountEl = document.getElementById('expensesCount');
     const expenseModal = document.getElementById('expenseModal');
@@ -143,7 +196,6 @@
     const settleAmountEl = document.getElementById('settleAmount');
     const confirmSettleBtn = document.getElementById('confirmSettleBtn');
 
-    let activeTab = 'list'; // 'list' | 'expenses'
     let currentExpenses = {};
     let currentSettlements = {};
     let expenseEditingId = null;
@@ -180,10 +232,8 @@
 
     function populateCategorySelects() {
         var html = CATEGORIES.map(function (c) {
-            return '<option value="' + c.key + '">' + c.emoji + ' ' + c.label + '</option>';
+            return '<option value="' + c.key + '">' + c.short + '</option>';
         }).join('');
-        itemCategoryEl.innerHTML = html;
-        itemCategoryEl.value = 'outros';
         editItemCategoryEl.innerHTML = html;
         expenseCategoryEl.innerHTML = html;
     }
@@ -308,18 +358,70 @@
             document.getElementById('inappWarning').style.display = '';
             googleLoginBtn.style.display = 'none';
         }
-        logoutBtnGroups.addEventListener('click', handleLogout);
+        logoutBtnGroups.addEventListener('click', function () {
+            closeSheet(accountModal);
+            handleLogout();
+        });
+        accountBtn.addEventListener('click', function () { openSheet(accountModal); });
+        document.getElementById('openCreateBtn').addEventListener('click', function () {
+            openSheet(createGroupModal, newGroupNameEl);
+        });
+        document.getElementById('openJoinBtn').addEventListener('click', function () {
+            openSheet(joinGroupModal, joinCodeEl);
+        });
+        [createGroupModal, joinGroupModal, accountModal].forEach(function (modal) {
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal || e.target.closest('[data-close]')) closeSheet(modal);
+            });
+        });
         createGroupBtn.addEventListener('click', handleCreateGroup);
+        newGroupNameEl.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') handleCreateGroup();
+        });
         joinGroupBtn.addEventListener('click', handleJoinGroup);
+        joinCodeEl.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') handleJoinGroup();
+        });
         backToGroupsBtn.addEventListener('click', function () {
+            if (activeView !== 'home') {
+                setView('home');
+                return;
+            }
             detachListeners();
             currentGroupId = null;
             currentGroupName = null;
-            aiFabEl.style.display = 'none';
             closeAiDrawer();
             showGroups();
         });
-        addItemBtn.addEventListener('click', handleAddItem);
+        document.getElementById('listScreen').addEventListener('click', function (e) {
+            var go = e.target.closest('[data-goto]');
+            if (go) setView(go.getAttribute('data-goto'));
+        });
+        homeAddBtn.addEventListener('click', function () {
+            setView('list');
+            itemNameEl.focus();
+        });
+        openDistributeBtn.addEventListener('click', function () {
+            if (currentRun) {
+                if (confirm('Terminar a ida às compras para todos?')) handleEndRun();
+            } else {
+                openDistributeModal();
+            }
+        });
+        listChipsEl.addEventListener('click', function (e) {
+            var chip = e.target.closest('[data-filter]');
+            if (!chip) return;
+            listFilter = chip.getAttribute('data-filter');
+            render();
+        });
+        checkedToggleBtn.addEventListener('click', function () {
+            showChecked = !showChecked;
+            render();
+        });
+        addItemBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            handleAddItem();
+        });
         itemNameEl.addEventListener('keypress', function (e) {
             if (e.key === 'Enter') handleAddItem();
         });
@@ -343,6 +445,11 @@
             if (e.target === editItemModal) closeEditModal();
         });
         saveEditBtn.addEventListener('click', handleSaveEdit);
+        deleteItemBtn.addEventListener('click', function () {
+            if (!editingItemId) return;
+            deleteItem(editingItemId);
+            closeEditModal();
+        });
         editItemNameEl.addEventListener('keypress', function (e) {
             if (e.key === 'Enter') handleSaveEdit();
         });
@@ -360,6 +467,13 @@
             else if (settleModal.style.display !== 'none') closeSettleModal();
             else if (transferAdminModal.style.display !== 'none') closeTransferAdminModal();
             else if (pricesModal.style.display !== 'none') closePricesModal();
+            else if (groupInfoModal.style.display !== 'none') hideGroupInfo();
+            else if (aiDrawerEl.style.display !== 'none') closeAiDrawer();
+            else {
+                [createGroupModal, joinGroupModal, accountModal].forEach(function (m) {
+                    if (m.style.display !== 'none') closeSheet(m);
+                });
+            }
         });
         closeDistributeModalBtn.addEventListener('click', closeDistributeModal);
         distributeModal.addEventListener('click', function (e) {
@@ -367,12 +481,9 @@
         });
         startRunBtn.addEventListener('click', handleStartRun);
         runBarEl.addEventListener('click', handleRunBarClick);
+        homeRunBannerEl.addEventListener('click', handleRunBarClick);
 
         // Expenses events
-        tabNavEl.addEventListener('click', function (e) {
-            var tab = e.target.getAttribute('data-tab');
-            if (tab) setActiveTab(tab);
-        });
         addExpenseBtn.addEventListener('click', function () { openExpenseModal(null); });
         closeExpenseModalBtn.addEventListener('click', closeExpenseModal);
         expenseModal.addEventListener('click', function (e) {
@@ -411,8 +522,11 @@
         pricesContentEl.addEventListener('click', handlePricesContentClick);
 
         // AI events
-        setupAiFabDrag();
-        aiFabEl.addEventListener('click', openAiDrawer);
+        aiFabEl.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openAiDrawer();
+        });
         aiDrawerCloseBtn.addEventListener('click', closeAiDrawer);
         aiSendBtn.addEventListener('click', handleAiSend);
         aiInputEl.addEventListener('keypress', function (e) {
@@ -431,82 +545,6 @@
                 if (prompt) askGemini(prompt);
             });
         });
-    }
-
-    function setupAiFabDrag() {
-        var fab = aiFabEl;
-        var dragging = false;
-        var startX = 0, startY = 0, origX = 0, origY = 0;
-        var didMove = false;
-        var DRAG_THRESHOLD = 6;
-
-        function clampAndApply(x, y) {
-            var w = fab.offsetWidth || 54;
-            var h = fab.offsetHeight || 54;
-            var pad = 8;
-            x = Math.max(pad, Math.min(window.innerWidth - w - pad, x));
-            y = Math.max(pad, Math.min(window.innerHeight - h - pad, y));
-            fab.style.left = x + 'px';
-            fab.style.top = y + 'px';
-            fab.style.right = 'auto';
-            fab.style.bottom = 'auto';
-        }
-
-        function restorePosition() {
-            try {
-                var saved = JSON.parse(localStorage.getItem('aiFabPos') || 'null');
-                if (saved && typeof saved.x === 'number') clampAndApply(saved.x, saved.y);
-            } catch (e) {}
-        }
-        restorePosition();
-        window.addEventListener('resize', function () {
-            var rect = fab.getBoundingClientRect();
-            clampAndApply(rect.left, rect.top);
-        });
-
-        fab.addEventListener('pointerdown', function (e) {
-            dragging = true;
-            didMove = false;
-            startX = e.clientX;
-            startY = e.clientY;
-            var rect = fab.getBoundingClientRect();
-            origX = rect.left;
-            origY = rect.top;
-            fab.style.transition = 'none';
-            try { fab.setPointerCapture(e.pointerId); } catch (err) {}
-        });
-
-        fab.addEventListener('pointermove', function (e) {
-            if (!dragging) return;
-            var dx = e.clientX - startX;
-            var dy = e.clientY - startY;
-            if (!didMove && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)) {
-                didMove = true;
-            }
-            if (didMove) clampAndApply(origX + dx, origY + dy);
-        });
-
-        function endDrag(e) {
-            if (!dragging) return;
-            dragging = false;
-            fab.style.transition = '';
-            try { fab.releasePointerCapture(e.pointerId); } catch (err) {}
-            if (didMove) {
-                var rect = fab.getBoundingClientRect();
-                localStorage.setItem('aiFabPos', JSON.stringify({ x: rect.left, y: rect.top }));
-            }
-        }
-        fab.addEventListener('pointerup', endDrag);
-        fab.addEventListener('pointercancel', endDrag);
-
-        // Capture-phase: suppress click if drag occurred
-        fab.addEventListener('click', function (e) {
-            if (didMove) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                didMove = false;
-            }
-        }, true);
     }
 
     // === Auth ===
@@ -622,9 +660,14 @@
     }
 
     // === Groups Screen ===
+    var groupsRef = null;
+    var groupsRenderToken = 0;
+
     function showGroups() {
         showScreen('groups');
-        userNameGroupsEl.textContent = shortName(currentUser.displayName) || currentUser.email;
+        var first = (currentUser.displayName || '').trim().split(/\s+/)[0];
+        userNameGroupsEl.textContent = first || 'olá';
+        renderAccount();
         loadUserGroups();
 
         // Auto-fill code from URL param (e.g. ?code=ABC123)
@@ -633,12 +676,23 @@
         if (codeParam) {
             joinCodeEl.value = codeParam.toUpperCase();
             window.history.replaceState({}, '', window.location.pathname);
+            openSheet(joinGroupModal, joinCodeEl);
         }
     }
 
+    function renderAccount() {
+        var name = currentUser.displayName || 'Utilizador';
+        accountBtn.innerHTML = currentUser.photoURL
+            ? '<img src="' + escapeHtml(currentUser.photoURL) + '" alt="">'
+            : escapeHtml(initials(name));
+        document.getElementById('accountName').textContent = name;
+        document.getElementById('accountEmail').textContent = currentUser.email || '';
+    }
+
     function loadUserGroups() {
-        var ref = db.ref('users/' + currentUser.uid + '/groups');
-        ref.on('value', function (snap) {
+        if (groupsRef) groupsRef.off();
+        groupsRef = db.ref('users/' + currentUser.uid + '/groups');
+        groupsRef.on('value', function (snap) {
             userGroups = snap.val() || {};
             renderGroups();
         });
@@ -646,12 +700,15 @@
 
     function renderGroups() {
         var ids = Object.keys(userGroups);
+        var token = ++groupsRenderToken;
         if (ids.length === 0) {
-            groupsListEl.innerHTML = '<div class="empty-state"><div class="emoji">🏖️</div><p>Ainda não tens grupos.<br>Cria um ou junta-te com um código!</p></div>';
+            groupsListEl.innerHTML = '<div class="groups-empty"><h3>Ainda não tens grupos</h3>' +
+                '<p>Cria um grupo para as próximas férias ou entra num com o código que te enviaram.</p></div>';
+            updateGroupStats([]);
             return;
         }
 
-        groupsListEl.innerHTML = '';
+        var results = {};
         var loaded = 0;
         ids.forEach(function (gid) {
             db.ref('groups/' + gid).once('value', function (snap) {
@@ -660,34 +717,80 @@
                 if (!g) {
                     // Group was deleted, clean up
                     db.ref('users/' + currentUser.uid + '/groups/' + gid).remove();
-                    if (loaded === ids.length) finalizeGroupsRender();
-                    return;
+                } else {
+                    results[gid] = g;
                 }
-                var isMaster = g.master === currentUser.uid;
-                var memberCount = g.members ? Object.keys(g.members).length : 0;
-                var itemCount = g.items ? Object.keys(g.items).length : 0;
-
-                var card = document.createElement('div');
-                card.className = 'group-card';
-                card.innerHTML =
-                    '<span class="group-emoji">🛒</span>' +
-                    '<div class="group-info">' +
-                    '<h3>' + escapeHtml(g.name) + '</h3>' +
-                    '<span class="group-meta">' + memberCount + ' membro' + (memberCount !== 1 ? 's' : '') + ' • ' + itemCount + ' artigo' + (itemCount !== 1 ? 's' : '') + '</span>' +
-                    '</div>' +
-                    (isMaster ? '<span class="group-badge">Admin</span>' : '');
-                card.addEventListener('click', function () {
-                    openGroup(gid, g);
-                });
-                groupsListEl.appendChild(card);
-
-                if (loaded === ids.length) finalizeGroupsRender();
+                if (loaded === ids.length && token === groupsRenderToken) finalizeGroupsRender(results);
             });
         });
     }
 
-    function finalizeGroupsRender() {
-        // Groups all rendered
+    function summarizeGroup(g) {
+        var items = g.items || {};
+        var total = 0, pending = 0;
+        Object.keys(items).forEach(function (id) {
+            total++;
+            if (!items[id].checked) pending++;
+        });
+        var balances = computeBalancesFrom(g.members || {}, g.expenses || {}, g.settlements || {});
+        return { total: total, pending: pending, balance: balances[currentUser.uid] || 0 };
+    }
+
+    function finalizeGroupsRender(results) {
+        var gids = Object.keys(results).sort(function (a, b) {
+            return (results[b].createdAt || 0) - (results[a].createdAt || 0);
+        });
+        var summaries = [];
+        groupsListEl.innerHTML = '';
+        gids.forEach(function (gid, idx) {
+            var g = results[gid];
+            var sum = summarizeGroup(g);
+            summaries.push(sum);
+            var pct = sum.total ? Math.round((sum.total - sum.pending) / sum.total * 100) : 0;
+            var itemsText = sum.pending
+                ? sum.pending + ' por comprar'
+                : (sum.total ? 'Tudo comprado' : 'Lista vazia');
+
+            var card = document.createElement('button');
+            card.className = 'group-card tone-' + (idx % 4);
+            card.innerHTML =
+                '<div class="group-card-top">' + avatarsHtml(g.members || {}, 4) +
+                (g.master === currentUser.uid ? '<span class="group-badge">Admin</span>' : '') + '</div>' +
+                '<span class="group-name">' + escapeHtml(g.name) + '</span>' +
+                '<div class="group-card-foot">' +
+                    '<div class="progress"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+                    '<div class="group-card-meta"><span>' + itemsText + '</span><strong>' + balancePhrase(sum.balance) + '</strong></div>' +
+                '</div>';
+            card.addEventListener('click', function () {
+                openGroup(gid, g);
+            });
+            groupsListEl.appendChild(card);
+        });
+        updateGroupStats(summaries);
+    }
+
+    function updateGroupStats(summaries) {
+        var pending = 0, balance = 0;
+        summaries.forEach(function (s) { pending += s.pending; balance += s.balance; });
+        statsPendingValueEl.textContent = pending;
+        statsBalanceValueEl.textContent = formatSignedCents(balance);
+        statsBalanceValueEl.className = 'stat-value' + (balance < 0 ? ' negative' : (balance > 0 ? ' positive' : ''));
+        statsBalanceLabelEl.textContent = balance < 0 ? 'deves no total' : (balance > 0 ? 'tens a receber' : 'o teu saldo');
+    }
+
+    function balancePhrase(cents) {
+        if (cents < 0) return 'Deves ' + formatCents(-cents);
+        if (cents > 0) return 'Recebes ' + formatCents(cents);
+        return 'Contas certas';
+    }
+
+    function openSheet(modal, focusEl) {
+        modal.style.display = 'flex';
+        if (focusEl) setTimeout(function () { focusEl.focus(); }, 60);
+    }
+
+    function closeSheet(modal) {
+        modal.style.display = 'none';
     }
 
     function handleCreateGroup() {
@@ -722,7 +825,8 @@
 
         db.ref().update(updates).then(function () {
             newGroupNameEl.value = '';
-            showToast('Grupo "' + name + '" criado! Código: ' + code);
+            closeSheet(createGroupModal);
+            showToast('Grupo "' + name + '" criado. Código: ' + code);
         }).catch(function (err) {
             showToast('Erro: ' + err.message);
         });
@@ -754,7 +858,8 @@
 
             db.ref().update(updates).then(function () {
                 joinCodeEl.value = '';
-                showToast('Juntaste-te ao grupo! 🎉');
+                closeSheet(joinGroupModal);
+                showToast('Entraste no grupo');
             }).catch(function (err) {
                 showToast('Erro: ' + err.message);
             });
@@ -782,12 +887,12 @@
         groupPriceStores = {};
         priceResultsCache = {};
         priceSelections = {};
-        viewMode = 'mine';
-        setActiveTab('list');
+        listFilter = 'all';
+        showChecked = false;
         groupTitleEl.textContent = groupData.name;
+        setView('home');
         showScreen('list');
         attachGroupListeners(gid);
-        aiFabEl.style.display = '';
     }
 
     function attachGroupListeners(gid) {
@@ -800,8 +905,8 @@
         attachListener(db.ref('groups/' + gid + '/shoppingRun'), function (snap) {
             var prevRun = currentRun;
             currentRun = snap.val() || null;
-            if (!prevRun && currentRun) viewMode = userIsShopper() ? 'mine' : 'all';
-            if (prevRun && !currentRun) viewMode = 'mine';
+            if (!prevRun && currentRun) listFilter = userIsShopper() ? 'mine' : 'all';
+            if (prevRun && !currentRun && listFilter === 'mine') listFilter = 'all';
             render();
             maybeAutoEndRun();
         });
@@ -824,16 +929,15 @@
         });
     }
 
-    function setActiveTab(tab) {
-        if (tab !== 'list' && tab !== 'expenses') return;
-        activeTab = tab;
-        tabNavEl.querySelectorAll('.tab-btn').forEach(function (btn) {
-            btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
-        });
-        viewListEl.style.display = tab === 'list' ? '' : 'none';
-        viewExpensesEl.style.display = tab === 'expenses' ? '' : 'none';
-        addItemFormEl.style.display = tab === 'list' ? '' : 'none';
-        addExpenseBarEl.style.display = tab === 'expenses' ? '' : 'none';
+    function setView(view) {
+        if (view !== 'home' && view !== 'list' && view !== 'expenses') return;
+        activeView = view;
+        viewHomeEl.style.display = view === 'home' ? '' : 'none';
+        viewListEl.style.display = view === 'list' ? '' : 'none';
+        viewExpensesEl.style.display = view === 'expenses' ? '' : 'none';
+        topBarTitleEl.textContent = view === 'home' ? '' : (currentGroupName || '');
+        if (view !== 'list') closeAiDrawer();
+        window.scrollTo(0, 0);
     }
 
     function attachListener(ref, cb) {
@@ -882,94 +986,177 @@
             }
         });
 
-        // Sort: newest first for pending, most recently checked first for checked
-        pending.sort(function (a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
+        // Pendentes agrupados pela ordem das categorias (corredores), depois por nome
+        pending.sort(function (a, b) {
+            var ca = CATEGORY_ORDER[getCategory(a.category).key];
+            var cb = CATEGORY_ORDER[getCategory(b.category).key];
+            if (ca !== cb) return ca - cb;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'pt');
+        });
         checked.sort(function (a, b) { return (b.checkedAt || 0) - (a.checkedAt || 0); });
 
         renderRunBar(pending);
+        renderHome();
 
-        // Apply view filter when run is active and viewMode === 'mine'
-        var pendingFiltered = pending;
-        if (currentRun && viewMode === 'mine') {
-            pendingFiltered = pending.filter(function (it) { return getItemAssignee(it) === currentUser.uid; });
+        // Filtros (chips)
+        var catCounts = {};
+        pending.forEach(function (it) {
+            var k = getCategory(it.category).key;
+            catCounts[k] = (catCounts[k] || 0) + 1;
+        });
+        var mineCount = pending.filter(function (it) { return getItemAssignee(it) === currentUser.uid; }).length;
+        if (listFilter === 'mine' && !currentRun) listFilter = 'all';
+        if (listFilter !== 'all' && listFilter !== 'mine' && !catCounts[listFilter]) listFilter = 'all';
+
+        var chips = [{ key: 'all', label: 'Tudo', count: pending.length }];
+        if (currentRun) chips.push({ key: 'mine', label: 'A minha parte', count: mineCount });
+        CATEGORIES.forEach(function (c) {
+            if (catCounts[c.key]) chips.push({ key: c.key, label: c.short, count: catCounts[c.key] });
+        });
+        listChipsEl.style.display = pending.length ? '' : 'none';
+        listChipsEl.innerHTML = chips.map(function (c) {
+            return '<button class="chip' + (listFilter === c.key ? ' active' : '') + '" data-filter="' + c.key + '">' +
+                escapeHtml(c.label) + ' <span class="chip-count">' + c.count + '</span></button>';
+        }).join('');
+
+        var pendingFiltered = pending.filter(function (it) {
+            if (listFilter === 'all') return true;
+            if (listFilter === 'mine') return getItemAssignee(it) === currentUser.uid;
+            return getCategory(it.category).key === listFilter;
+        });
+
+        // Progresso
+        var total = pending.length + checked.length;
+        if (total) {
+            var pct = Math.round(checked.length / total * 100);
+            listProgressEl.style.display = '';
+            listProgressEl.innerHTML = '<div class="progress"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+                '<span>' + checked.length + ' de ' + total + ' comprados</span>';
+        } else {
+            listProgressEl.style.display = 'none';
+            listProgressEl.innerHTML = '';
         }
 
-        pendingCountEl.textContent = pendingFiltered.length;
-        checkedCountEl.textContent = checked.length;
-        clearCheckedBtn.style.display = checked.length > 0 ? '' : 'none';
-
-        pendingItemsEl.innerHTML = pendingFiltered.length === 0
-            ? '<div class="empty-state"><div class="emoji">✨</div><p>' + (currentRun && viewMode === 'mine' ? 'Nada para ti aqui — boa!' : 'Lista vazia! Adiciona artigos abaixo.') + '</p></div>'
-            : '';
-
+        pendingItemsEl.innerHTML = '';
+        if (pendingFiltered.length === 0) {
+            var emptyTitle, emptyText;
+            if (listFilter === 'mine') {
+                emptyTitle = 'Já tens tudo';
+                emptyText = 'Não falta nada da tua parte.';
+            } else if (checked.length) {
+                emptyTitle = 'Está tudo comprado';
+                emptyText = 'Se faltar alguma coisa, escreve-a em baixo.';
+            } else {
+                emptyTitle = 'A lista está vazia';
+                emptyText = 'Escreve em baixo o que é preciso, por exemplo "2 kg arroz", ou pede sugestões ao assistente.';
+            }
+            pendingItemsEl.innerHTML = '<div class="empty-state"><strong>' + emptyTitle + '</strong><p>' + escapeHtml(emptyText) + '</p></div>';
+        }
         pendingFiltered.forEach(function (item) {
             pendingItemsEl.appendChild(createItemCard(item, false));
         });
 
+        checkedHeadEl.style.display = checked.length ? '' : 'none';
+        checkedCountEl.textContent = checked.length;
+        checkedToggleBtn.setAttribute('aria-expanded', showChecked ? 'true' : 'false');
+        clearCheckedBtn.style.display = showChecked && checked.length > 0 ? '' : 'none';
+        checkedItemsEl.style.display = showChecked && checked.length ? '' : 'none';
         checkedItemsEl.innerHTML = '';
-        checked.forEach(function (item) {
-            checkedItemsEl.appendChild(createItemCard(item, true));
-        });
+        if (showChecked) {
+            checked.forEach(function (item) {
+                checkedItemsEl.appendChild(createItemCard(item, true));
+            });
+        }
     }
 
     function createItemCard(item, isChecked) {
         var card = document.createElement('div');
         var cat = getCategory(item.category);
         var assigneeUid = getItemAssignee(item);
-        var isMine = currentRun && assigneeUid === currentUser.uid;
-        var isOthers = currentRun && assigneeUid && !isMine;
+        var isMine = !isChecked && currentRun && assigneeUid === currentUser.uid;
+        var isOthers = !isChecked && currentRun && assigneeUid && assigneeUid !== currentUser.uid;
 
         card.className = 'item-card' + (isChecked ? ' checked' : '') + (isOthers ? ' not-mine' : '') + (isMine ? ' mine' : '');
 
         var qtyText = item.quantity ? item.quantity + (item.unit ? ' ' + item.unit : '') : '';
-        var addedByText = shortName(item.addedByName) || 'Alguém';
-        var timeText = item.addedAt ? timeAgo(item.addedAt) : '';
-        var assigneeName = currentRun && assigneeUid ? shortName(getMemberName(assigneeUid)) : '';
-        var metaText = addedByText + (timeText ? ' • ' + timeText : '');
-        if (assigneeName && !isMine) metaText = '👉 ' + assigneeName + ' • ' + metaText;
+        var who;
+        if (isChecked) {
+            who = 'comprado por ' + (shortName(item.checkedByName) || 'alguém');
+        } else if (isMine) {
+            who = 'é contigo';
+        } else if (isOthers) {
+            who = 'compra: ' + shortName(getMemberName(assigneeUid));
+        } else {
+            who = shortName(item.addedByName) || 'Alguém';
+        }
+        var metaText = qtyText ? qtyText + ' · ' + who : who;
 
         card.innerHTML =
-            '<div class="item-check ' + (isChecked ? 'is-checked' : '') + '" data-id="' + item._id + '" title="' + cat.label + '">' +
-            (isChecked ? '✓' : '<span class="item-cat-emoji">' + cat.emoji + '</span>') + '</div>' +
-            '<div class="item-details">' +
-            '<div class="item-name">' + escapeHtml(item.name) + '</div>' +
-            '<div class="item-meta">' + escapeHtml(metaText) + '</div>' +
-            '</div>' +
-            (qtyText ? '<span class="item-qty">' + escapeHtml(qtyText) + '</span>' : '') +
-            '<button class="item-edit" data-id="' + item._id + '" title="Editar">✏️</button>' +
-            '<button class="item-delete" data-id="' + item._id + '" title="Apagar">🗑️</button>';
+            '<button class="item-main" title="Editar">' + categoryIcon(cat.key) +
+                '<span class="item-details">' +
+                    '<span class="item-name">' + escapeHtml(item.name) + '</span>' +
+                    '<span class="item-meta' + (isMine ? ' mine-note' : '') + '">' + escapeHtml(metaText) + '</span>' +
+                '</span>' +
+            '</button>' +
+            '<button class="item-check' + (isChecked ? ' is-checked' : '') + '" aria-label="' +
+                escapeHtml((isChecked ? 'Desmarcar ' : 'Marcar como comprado: ') + item.name) + '">' +
+                '<span class="ring">' + (isChecked ? ICON_CHECK : '') + '</span>' +
+            '</button>';
 
         card.querySelector('.item-check').addEventListener('click', function () {
             toggleItemCheck(item._id, !isChecked);
         });
 
-        card.querySelector('.item-edit').addEventListener('click', function () {
+        card.querySelector('.item-main').addEventListener('click', function () {
             openEditModal(item);
-        });
-
-        card.querySelector('.item-delete').addEventListener('click', function () {
-            deleteItem(item._id);
         });
 
         return card;
     }
 
+    function categoryIcon(key) {
+        return '<span class="item-icon cat-' + key + '" aria-hidden="true">' +
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+            (CATEGORY_ICONS[key] || CATEGORY_ICONS.outros) + '</svg></span>';
+    }
+
+    // "2 kg arroz" -> { quantity: 2, unit: 'kg', name: 'arroz' }
+    function parseItemInput(text) {
+        var m = text.match(/^(\d{1,4})\s*(kg|g|gr|l|lt|ml|cl|un|unid|pacotes?|pct|latas?|garrafas?|caixas?|sacos?|d[uú]zias?|embalagens?|frascos?|rolos?)?\.?\s+(.+)$/i);
+        if (!m) return { name: text, quantity: 1, unit: '' };
+        var unit = (m[2] || '').toLowerCase();
+        if (unit === 'l' || unit === 'lt') unit = 'L';
+        return { name: m[3].trim(), quantity: Math.max(1, parseInt(m[1], 10)), unit: unit };
+    }
+
+    function guessCategory(name) {
+        var text = ' ' + normalizeSearchText(name) + ' ';
+        for (var i = 0; i < CATEGORY_KEYWORDS.length; i++) {
+            var group = CATEGORY_KEYWORDS[i];
+            for (var j = 0; j < group.words.length; j++) {
+                var re = new RegExp(' ' + group.words[j] + '(s|es)? ');
+                if (re.test(text)) return group.key;
+            }
+        }
+        return 'outros';
+    }
+
     function handleAddItem() {
-        var name = itemNameEl.value.trim();
-        if (!name) {
+        var raw = itemNameEl.value.trim();
+        if (!raw) {
             showToast('Escreve o nome do artigo');
             itemNameEl.focus();
             return;
         }
 
-        var qty = parseInt(itemQtyEl.value) || 1;
-        var unit = itemUnitEl.value.trim() || '';
-        var category = itemCategoryEl.value || 'outros';
+        var parsed = parseItemInput(raw);
+        var name = parsed.name.charAt(0).toUpperCase() + parsed.name.slice(1);
+        var category = guessCategory(name);
 
         var itemData = {
             name: name,
-            quantity: qty,
-            unit: unit,
+            quantity: parsed.quantity,
+            unit: parsed.unit,
             category: category,
             addedBy: currentUser.uid,
             addedByName: currentUser.displayName || 'Utilizador',
@@ -981,10 +1168,9 @@
 
         db.ref('groups/' + currentGroupId + '/items').push(itemData).then(function () {
             itemNameEl.value = '';
-            itemQtyEl.value = '1';
-            itemUnitEl.value = '';
-            itemCategoryEl.value = 'outros';
+            if (listFilter !== 'all' && listFilter !== 'mine' && listFilter !== category) listFilter = 'all';
             itemNameEl.focus();
+            showToast(name + ' · ' + getCategory(category).short);
         }).catch(function (err) {
             showToast('Erro: ' + err.message);
         });
@@ -1068,42 +1254,41 @@
             });
             if (Object.keys(updates).length > 0) {
                 db.ref('groups/' + currentGroupId + '/items').update(updates);
-                showToast('Itens comprados limpos ✨');
+                showToast('Comprados limpos');
             }
         });
     }
 
     // === Shopping Run ===
     function renderRunBar(pendingItems) {
+        openDistributeBtn.textContent = currentRun ? 'Terminar compras' : 'Dividir compras';
         if (!currentRun) {
-            if (pendingItems.length === 0) {
-                runBarEl.innerHTML = '';
-                runBarEl.style.display = 'none';
-                return;
-            }
-            runBarEl.style.display = '';
-            runBarEl.innerHTML = '<button class="btn-distribute" data-action="open-distribute">🛒 Distribuir tarefas</button>';
+            runBarEl.innerHTML = '';
+            homeRunBannerEl.innerHTML = '';
             return;
         }
-        // Run active — show tabs + terminar
         var mineCount = pendingItems.filter(function (it) { return getItemAssignee(it) === currentUser.uid; }).length;
-        var allCount = pendingItems.length;
-        runBarEl.style.display = '';
-        runBarEl.innerHTML =
-            '<div class="run-tabs">' +
-            '<button class="run-tab ' + (viewMode === 'mine' ? 'active' : '') + '" data-action="view-mine">As minhas (' + mineCount + ')</button>' +
-            '<button class="run-tab ' + (viewMode === 'all' ? 'active' : '') + '" data-action="view-all">Todas (' + allCount + ')</button>' +
-            '</div>' +
-            '<button class="btn-end-run" data-action="end-run">Terminar</button>';
+        var who = shortName(currentRun.startedByName) || 'Alguém';
+        var detail = userIsShopper()
+            ? (mineCount ? mineCount + ' para ti' : 'a tua parte está feita')
+            : 'iniciadas por ' + who;
+        var html = '<div class="run-banner">' +
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>' +
+            '<span><strong>Compras em curso</strong> · ' + escapeHtml(detail) + '</span>' +
+            '<button class="btn-link" data-action="end-run">Terminar</button>' +
+            '</div>';
+        runBarEl.innerHTML = html;
+        homeRunBannerEl.innerHTML = html;
     }
 
     function handleRunBarClick(e) {
-        var action = e.target.getAttribute('data-action');
-        if (!action) return;
+        var el = e.target.closest('[data-action]');
+        if (!el) return;
+        var action = el.getAttribute('data-action');
         if (action === 'open-distribute') openDistributeModal();
-        else if (action === 'view-mine') { viewMode = 'mine'; render(); }
-        else if (action === 'view-all')  { viewMode = 'all';  render(); }
-        else if (action === 'end-run')   handleEndRun();
+        else if (action === 'end-run') {
+            if (confirm('Terminar a ida às compras para todos?')) handleEndRun();
+        }
     }
 
     function openDistributeModal() {
@@ -1129,7 +1314,7 @@
             var k = getCategory(it.category).key;
             cats[k] = true;
         });
-        var catKeys = Object.keys(cats);
+        var catKeys = CATEGORIES.map(function (c) { return c.key; }).filter(function (k) { return cats[k]; });
         distributeAssignments = {};
         if (distributeShoppers.length === 0 || catKeys.length === 0) return;
         catKeys.forEach(function (k, i) {
@@ -1138,12 +1323,12 @@
     }
 
     function renderDistributeModal() {
-        // Shoppers checkboxes (members of the group)
+        // Quem vai às compras (membros do grupo)
         var memberHtml = Object.keys(currentMembers).map(function (uid) {
             var m = currentMembers[uid];
             var checked = distributeShoppers.indexOf(uid) !== -1;
-            var name = shortName(m.name) || 'Utilizador';
-            return '<label class="shopper-row">' +
+            var name = uid === currentUser.uid ? 'Tu' : (shortName(m.name) || 'Utilizador');
+            return '<label class="shopper-row' + (checked ? ' checked' : '') + '">' +
                 '<input type="checkbox" data-uid="' + uid + '" ' + (checked ? 'checked' : '') + '>' +
                 '<span>' + escapeHtml(name) + '</span>' +
                 '</label>';
@@ -1163,33 +1348,44 @@
             });
         });
 
-        // Assignments per category (only categories with pending items)
-        var pendingItems = Object.keys(currentItems)
-            .map(function (id) { return currentItems[id]; })
-            .filter(function (it) { return !it.checked; });
-        var catKeys = {};
-        pendingItems.forEach(function (it) { catKeys[getCategory(it.category).key] = true; });
+        // Categorias com artigos por comprar
+        var catCounts = {};
+        Object.keys(currentItems).forEach(function (id) {
+            var it = currentItems[id];
+            if (it.checked) return;
+            var k = getCategory(it.category).key;
+            catCounts[k] = (catCounts[k] || 0) + 1;
+        });
 
-        if (Object.keys(catKeys).length === 0) {
-            assignmentsListEl.innerHTML = '<p class="info-note">Não há artigos pendentes para distribuir.</p>';
+        if (Object.keys(catCounts).length === 0) {
+            assignmentsListEl.innerHTML = '<div class="empty-state"><strong>Não há nada por comprar</strong><p>Adiciona artigos à lista antes de dividir as compras.</p></div>';
             startRunBtn.disabled = true;
             return;
         }
-        startRunBtn.disabled = distributeShoppers.length === 0;
+        if (distributeShoppers.length === 0) {
+            assignmentsListEl.innerHTML = '<p class="info-note">Escolhe pelo menos uma pessoa.</p>';
+            startRunBtn.disabled = true;
+            return;
+        }
+        startRunBtn.disabled = false;
 
-        var rows = CATEGORIES.filter(function (c) { return catKeys[c.key]; }).map(function (c) {
-            var assigneeUid = distributeAssignments[c.key];
-            var assigneeName = assigneeUid ? (shortName(getMemberName(assigneeUid)) || 'Utilizador') : '— (sem ninguém)';
-            return '<div class="assignment-row">' +
-                '<span class="assignment-cat">' + c.emoji + ' ' + c.label + '</span>' +
-                '<button class="assignment-chip" data-cat="' + c.key + '">' + escapeHtml(assigneeName) + '</button>' +
+        assignmentsListEl.innerHTML = distributeShoppers.map(function (uid, i) {
+            var name = uid === currentUser.uid ? 'Tu' : (shortName(getMemberName(uid)) || 'Utilizador');
+            var cats = CATEGORIES.filter(function (c) { return catCounts[c.key] && distributeAssignments[c.key] === uid; });
+            var count = cats.reduce(function (acc, c) { return acc + catCounts[c.key]; }, 0);
+            var chips = cats.map(function (c) {
+                return '<button class="assignment-chip" data-cat="' + c.key + '">' + escapeHtml(c.short) + ' · ' + catCounts[c.key] + '</button>';
+            }).join('');
+            return '<div class="assign-card tone-' + (i % 4) + '">' +
+                '<div class="assign-card-head"><strong>' + escapeHtml(name) + '</strong>' +
+                '<span>' + count + (count === 1 ? ' artigo' : ' artigos') + '</span></div>' +
+                (chips ? '<div class="assign-chips">' + chips + '</div>' : '<p class="assign-empty">Nada atribuído</p>') +
                 '</div>';
         }).join('');
-        assignmentsListEl.innerHTML = rows;
 
         assignmentsListEl.querySelectorAll('.assignment-chip').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                if (distributeShoppers.length === 0) return;
+                if (distributeShoppers.length < 2) return;
                 var cat = btn.getAttribute('data-cat');
                 var current = distributeAssignments[cat];
                 var idx = distributeShoppers.indexOf(current);
@@ -1217,7 +1413,9 @@
         };
         db.ref('groups/' + currentGroupId + '/shoppingRun').set(run).then(function () {
             closeDistributeModal();
-            showToast('Bora às compras! 🛒');
+            listFilter = userIsShopper() ? 'mine' : 'all';
+            setView('list');
+            showToast('Bora às compras!');
         }).catch(function (err) {
             showToast('Erro: ' + err.message);
         });
@@ -1234,14 +1432,16 @@
             .filter(function (it) { return !it.checked && getItemAssignee(it); });
         if (pendingForRun.length === 0) {
             db.ref('groups/' + currentGroupId + '/shoppingRun').remove();
-            showToast('Compras concluídas! 🎉');
+            showToast('Compras concluídas');
         }
     }
 
     // === Expenses ===
     function renderExpensesView() {
         renderBalanceSummary();
+        renderPeopleBalances();
         renderExpenseList();
+        renderHome();
     }
 
     function activeExpenses() {
@@ -1257,10 +1457,16 @@
     }
 
     function computeBalances() {
-        // balances[uid] = cents (positive = group owes user, negative = user owes group)
+        return computeBalancesFrom(currentMembers, currentExpenses, currentSettlements);
+    }
+
+    // balances[uid] = cents (positive = group owes user, negative = user owes group)
+    function computeBalancesFrom(members, expenses, settlements) {
         var bal = {};
-        Object.keys(currentMembers).forEach(function (uid) { bal[uid] = 0; });
-        activeExpenses().forEach(function (e) {
+        Object.keys(members || {}).forEach(function (uid) { bal[uid] = 0; });
+        Object.keys(expenses || {}).forEach(function (id) {
+            var e = expenses[id];
+            if (!e || e.deleted) return;
             var participants = e.participants || [];
             if (participants.length === 0 || !e.paidBy || typeof e.amountCents !== 'number') return;
             var shares = splitEqualCents(e.amountCents, participants.length);
@@ -1272,8 +1478,9 @@
                 bal[uid] -= shares[i];
             });
         });
-        activeSettlements().forEach(function (s) {
-            if (typeof s.amountCents !== 'number') return;
+        Object.keys(settlements || {}).forEach(function (id) {
+            var s = settlements[id];
+            if (!s || s.deleted || typeof s.amountCents !== 'number') return;
             if (bal[s.fromUid] === undefined) bal[s.fromUid] = 0;
             if (bal[s.toUid] === undefined) bal[s.toUid] = 0;
             // fromUid pays toUid → from increases (paid off debt), to decreases (received payment)
@@ -1307,44 +1514,53 @@
         return transfers;
     }
 
+    function myTransfers() {
+        return simplifyDebts(computeBalances()).filter(function (t) {
+            return t.fromUid === currentUser.uid || t.toUid === currentUser.uid;
+        });
+    }
+
+    function settleButtonAttrs(t) {
+        return ' data-from="' + t.fromUid + '" data-to="' + t.toUid + '" data-cents="' + t.amountCents + '"';
+    }
+
     function renderBalanceSummary() {
-        var balances = computeBalances();
-        var myBalance = balances[currentUser.uid] || 0;
         var hasAny = activeExpenses().length > 0 || activeSettlements().length > 0;
 
         if (!hasAny) {
-            balanceSummaryEl.innerHTML = '<div class="balance-empty">Sem despesas ainda. Adiciona a primeira em baixo.</div>';
+            balanceSummaryEl.innerHTML = '<div class="empty-state" style="margin-top:14px"><strong>Ainda não há despesas</strong>' +
+                '<p>Regista o que cada um paga e a app faz as contas de quem deve a quem.</p></div>';
             return;
         }
 
-        var balanceClass = myBalance > 0 ? 'positive' : (myBalance < 0 ? 'negative' : 'zero');
-        var balanceLabel = myBalance > 0
-            ? 'O grupo deve-te'
-            : (myBalance < 0 ? 'Deves ao grupo' : 'Estás a zero');
-        var balanceValue = myBalance === 0 ? '✓' : formatCents(Math.abs(myBalance));
-
-        var transfers = simplifyDebts(balances);
-        var myTransfers = transfers.filter(function (t) { return t.fromUid === currentUser.uid || t.toUid === currentUser.uid; });
-        var transfersHtml = myTransfers.map(function (t) {
-            if (t.fromUid === currentUser.uid) {
-                return '<div class="balance-line owe">' +
-                    '<span>Deves <strong>' + formatCents(t.amountCents) + '</strong> a ' + escapeHtml(shortName(getMemberName(t.toUid))) + '</span>' +
-                    '<button class="btn-link btn-settle" data-from="' + t.fromUid + '" data-to="' + t.toUid + '" data-cents="' + t.amountCents + '">Marcar pago</button>' +
+        var transfers = myTransfers();
+        var html;
+        if (!transfers.length) {
+            html = '<div class="balance-hero zero">' +
+                '<div class="balance-label">O teu saldo</div>' +
+                '<div class="balance-value">Contas certas</div>' +
+                '</div>';
+        } else {
+            var t = transfers[0];
+            var iOwe = t.fromUid === currentUser.uid;
+            var other = shortName(getMemberName(iOwe ? t.toUid : t.fromUid));
+            html = '<div class="balance-hero' + (iOwe ? '' : ' owed') + '">' +
+                '<div class="balance-label">' + (iOwe ? 'Deves a ' + escapeHtml(other) : escapeHtml(other) + ' deve-te') + '</div>' +
+                '<div class="balance-value">' + formatCents(t.amountCents) + '</div>' +
+                '<button class="btn-on-hero btn-settle"' + settleButtonAttrs(t) + '>' + (iOwe ? 'Já paguei' : 'Recebi') + '</button>' +
+                '</div>';
+            var rest = transfers.slice(1).map(function (tr) {
+                var owe = tr.fromUid === currentUser.uid;
+                var name = escapeHtml(shortName(getMemberName(owe ? tr.toUid : tr.fromUid)));
+                return '<div class="balance-line">' +
+                    '<span>' + (owe ? 'Deves <strong>' + formatCents(tr.amountCents) + '</strong> a ' + name
+                                    : name + ' deve-te <strong>' + formatCents(tr.amountCents) + '</strong>') + '</span>' +
+                    '<button class="btn-link btn-settle"' + settleButtonAttrs(tr) + '>' + (owe ? 'Já paguei' : 'Recebi') + '</button>' +
                     '</div>';
-            } else {
-                return '<div class="balance-line owed">' +
-                    '<span>' + escapeHtml(shortName(getMemberName(t.fromUid))) + ' deve-te <strong>' + formatCents(t.amountCents) + '</strong></span>' +
-                    '<button class="btn-link btn-settle" data-from="' + t.fromUid + '" data-to="' + t.toUid + '" data-cents="' + t.amountCents + '">Recebido</button>' +
-                    '</div>';
-            }
-        }).join('');
-
-        balanceSummaryEl.innerHTML =
-            '<div class="balance-hero ' + balanceClass + '">' +
-                '<div class="balance-label">' + balanceLabel + '</div>' +
-                '<div class="balance-value">' + balanceValue + '</div>' +
-            '</div>' +
-            (transfersHtml ? '<div class="balance-transfers">' + transfersHtml + '</div>' : '<div class="balance-empty">Saldos zerados entre todos ✨</div>');
+            }).join('');
+            if (rest) html += '<div class="balance-transfers">' + rest + '</div>';
+        }
+        balanceSummaryEl.innerHTML = html;
 
         balanceSummaryEl.querySelectorAll('.btn-settle').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -1357,13 +1573,27 @@
         });
     }
 
+    function renderPeopleBalances() {
+        var hasAny = activeExpenses().length > 0 || activeSettlements().length > 0;
+        peopleSectionEl.style.display = hasAny ? '' : 'none';
+        if (!hasAny) return;
+        var balances = computeBalances();
+        var uids = Object.keys(currentMembers);
+        peopleBalancesEl.innerHTML = uids.map(function (uid, i) {
+            var v = balances[uid] || 0;
+            var isMe = uid === currentUser.uid;
+            var name = isMe ? 'Tu' : ((getMemberName(uid) || '').split(/\s+/)[0] || 'Alguém');
+            var cls = v > 0 ? 'positive' : (v < 0 ? 'negative' : 'zero');
+            return '<div class="person-tile">' + avatarHtml(uid, currentMembers[uid], i) +
+                '<span class="person-name">' + escapeHtml(name) + '</span>' +
+                '<span class="person-amount ' + cls + '">' + formatSignedCents(v).replace(' €', '') + '</span>' +
+                '</div>';
+        }).join('');
+    }
+
     function renderExpenseList() {
         var list = activeExpenses().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-        expensesCountEl.textContent = list.length;
-        if (list.length === 0) {
-            expensesListEl.innerHTML = '';
-            return;
-        }
+        expensesCountEl.textContent = list.length ? formatCents(list.reduce(function (acc, e) { return acc + (e.amountCents || 0); }, 0)) : '';
         expensesListEl.innerHTML = '';
         list.forEach(function (e) {
             expensesListEl.appendChild(createExpenseCard(e));
@@ -1371,9 +1601,8 @@
     }
 
     function createExpenseCard(e) {
-        var card = document.createElement('div');
+        var card = document.createElement('button');
         card.className = 'expense-card';
-        var cat = getCategory(e.category);
         var participants = e.participants || [];
         var youParticipate = participants.indexOf(currentUser.uid) !== -1;
         var youPaid = e.paidBy === currentUser.uid;
@@ -1385,27 +1614,148 @@
         }
         var youDelta = (youPaid ? (e.amountCents || 0) : 0) - yourShare;
 
-        var deltaHtml = '';
-        if (youDelta > 0) deltaHtml = '<span class="expense-delta positive">+' + formatCents(youDelta) + '</span>';
-        else if (youDelta < 0) deltaHtml = '<span class="expense-delta negative">' + formatCents(youDelta) + '</span>';
-        else deltaHtml = '<span class="expense-delta zero">—</span>';
+        var deltaHtml;
+        if (youDelta > 0) deltaHtml = '<span class="expense-delta positive">recebes ' + formatCents(youDelta) + '</span>';
+        else if (youDelta < 0) deltaHtml = '<span class="expense-delta negative">a tua parte ' + formatCents(-youDelta) + '</span>';
+        else deltaHtml = '<span class="expense-delta zero">não entras</span>';
 
-        var payerName = shortName(getMemberName(e.paidBy)) || 'Alguém';
+        var payerName = youPaid ? 'Tu pagaste' : (shortName(getMemberName(e.paidBy)) || 'Alguém') + ' pagou';
         var participantsHtml = participants.map(function (uid) { return shortName(getMemberName(uid)); }).join(', ');
 
         card.innerHTML =
-            '<div class="expense-cat">' + cat.emoji + '</div>' +
             '<div class="expense-details">' +
                 '<div class="expense-desc">' + escapeHtml(e.description || '(sem descrição)') + '</div>' +
-                '<div class="expense-meta">' + escapeHtml(payerName) + ' pagou ' + formatCents(e.amountCents || 0) +
-                    ' • ' + participants.length + (participants.length === 1 ? ' pessoa' : ' pessoas') +
+                '<div class="expense-meta">' + escapeHtml(payerName) + (e.createdAt ? ' · ' + dayLabel(e.createdAt) : '') +
+                    ' · ' + participants.length + (participants.length === 1 ? ' pessoa' : ' pessoas') +
                 '</div>' +
             '</div>' +
-            '<div class="expense-side">' + deltaHtml + '</div>';
+            '<div class="expense-side"><span class="expense-amount">' + formatCents(e.amountCents || 0) + '</span>' + deltaHtml + '</div>';
 
         card.title = 'Dividido entre: ' + participantsHtml;
         card.addEventListener('click', function () { openExpenseModal(e); });
         return card;
+    }
+
+    // === Group home (painel) ===
+    function renderHome() {
+        if (!currentGroupId || !currentUser) return;
+        var uids = Object.keys(currentMembers);
+        homeAvatarsEl.innerHTML = avatarsHtml(currentMembers, 5, true);
+        homeMembersTextEl.textContent = uids.length + (uids.length === 1 ? ' pessoa' : ' pessoas');
+
+        // Por comprar
+        var pending = [];
+        var total = 0;
+        Object.keys(currentItems).forEach(function (id) {
+            var it = currentItems[id];
+            it._id = id;
+            total++;
+            if (!it.checked) pending.push(it);
+        });
+        pending.sort(function (a, b) {
+            var ca = CATEGORY_ORDER[getCategory(a.category).key];
+            var cb = CATEGORY_ORDER[getCategory(b.category).key];
+            if (ca !== cb) return ca - cb;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'pt');
+        });
+        var pct = total ? Math.round((total - pending.length) / total * 100) : 0;
+        statPendingEl.innerHTML =
+            '<span class="stat-tile-label">Por comprar</span>' +
+            '<span class="stat-tile-value">' + pending.length + '</span>' +
+            '<div class="progress"><div class="progress-fill" style="width:' + pct + '%"></div></div>';
+
+        // Saldo
+        var hasExpenses = activeExpenses().length > 0 || activeSettlements().length > 0;
+        var transfers = hasExpenses ? myTransfers() : [];
+        var myBalance = hasExpenses ? (computeBalances()[currentUser.uid] || 0) : 0;
+        var label, value, foot, tone;
+        if (!hasExpenses) {
+            tone = 'plain'; label = 'Despesas'; value = '0,00 €'; foot = 'Registar a primeira →';
+        } else if (myBalance < 0) {
+            tone = 'coral';
+            label = transfers.length === 1 ? 'Deves a ' + escapeHtml(shortName(getMemberName(transfers[0].toUid))) : 'Deves no total';
+            value = formatCents(-myBalance); foot = 'Acertar →';
+        } else if (myBalance > 0) {
+            tone = 'plain';
+            label = 'Tens a receber'; value = '<span class="positive">' + formatCents(myBalance) + '</span>'; foot = 'Ver quem deve →';
+        } else {
+            tone = 'plain'; label = 'O teu saldo'; value = 'Em dia'; foot = 'Ver despesas →';
+        }
+        statBalanceEl.className = 'stat-tile ' + tone;
+        statBalanceEl.innerHTML =
+            '<span class="stat-tile-label">' + label + '</span>' +
+            '<span class="stat-tile-value">' + value + '</span>' +
+            '<span class="stat-tile-foot">' + foot + '</span>';
+
+        // Artigos em destaque
+        var mine = currentRun && userIsShopper();
+        var shown = mine
+            ? pending.filter(function (it) { return getItemAssignee(it) === currentUser.uid; })
+            : pending;
+        homeItemsTitleEl.textContent = mine ? 'A tua parte' : 'Por comprar';
+        homeItemsEl.innerHTML = '';
+        if (!shown.length) {
+            homeItemsEl.innerHTML = '<div class="empty-state"><strong>' + (mine ? 'A tua parte está feita' : (total ? 'Está tudo comprado' : 'A lista está vazia')) + '</strong>' +
+                '<p>' + (mine ? 'Boa! Já podes terminar as compras.' : 'Usa "+ Adicionar" para pôr o que falta.') + '</p></div>';
+        }
+        shown.slice(0, 4).forEach(function (it) {
+            homeItemsEl.appendChild(createItemCard(it, false));
+        });
+
+        // Última despesa
+        var last = activeExpenses().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })[0];
+        homeExpenseEl.innerHTML = '';
+        if (last) {
+            homeExpenseEl.appendChild(createExpenseCard(last));
+        } else {
+            homeExpenseEl.innerHTML = '<div class="empty-state"><strong>Ainda não há despesas</strong><p>Quando alguém pagar algo para o grupo, regista-o em Despesas.</p></div>';
+        }
+    }
+
+    // === People helpers ===
+    function initials(name) {
+        var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return '?';
+        var first = parts[0].charAt(0);
+        var last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
+        return (first + last).toUpperCase();
+    }
+
+    function avatarHtml(uid, member, index) {
+        var m = member || {};
+        var isMe = currentUser && uid === currentUser.uid;
+        var tone = isMe ? 'tone-me' : 'tone-' + (index % 4);
+        var inner = m.photoURL
+            ? '<img src="' + escapeHtml(m.photoURL) + '" alt="">'
+            : escapeHtml(isMe ? 'Tu' : initials(m.name).charAt(0));
+        return '<span class="avatar ' + tone + '" title="' + escapeHtml(m.name || '') + '">' + inner + '</span>';
+    }
+
+    function avatarsHtml(members, max, meLast) {
+        var uids = Object.keys(members || {});
+        if (meLast && currentUser) {
+            uids = uids.filter(function (u) { return u !== currentUser.uid; });
+            if (members[currentUser.uid]) uids.push(currentUser.uid);
+        }
+        var shown = uids.length > max ? uids.slice(0, max - 1) : uids;
+        var html = shown.map(function (uid, i) { return avatarHtml(uid, members[uid], i); }).join('');
+        if (uids.length > shown.length) html += '<span class="avatar tone-more">+' + (uids.length - shown.length) + '</span>';
+        return '<div class="avatars">' + html + '</div>';
+    }
+
+    function formatSignedCents(cents) {
+        if (cents < 0) return '−' + formatCents(-cents);
+        if (cents > 0) return '+' + formatCents(cents);
+        return formatCents(0);
+    }
+
+    function dayLabel(ts) {
+        var d = new Date(ts);
+        var today = new Date();
+        var startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+        if (ts >= startToday) return 'hoje';
+        if (ts >= startToday - 864e5) return 'ontem';
+        return d.getDate() + '/' + (d.getMonth() + 1);
     }
 
     function openExpenseModal(existingExpense) {
@@ -1578,7 +1928,7 @@
             deleted: false
         }).then(function () {
             closeSettleModal();
-            showToast('Liquidação registada ✓');
+            showToast('Pagamento registado');
         }).catch(function (err) { showToast('Erro: ' + err.message); });
     }
 
@@ -1939,7 +2289,7 @@
                             : '<div class="member-avatar-placeholder">' + (m.name ? m.name.charAt(0).toUpperCase() : '?') + '</div>') +
                         '<div class="member-info">' +
                         '<div class="member-name">' + escapeHtml(shortName(m.name) || 'Utilizador') + '</div>' +
-                        '<div class="member-role">' + (isOwner ? '👑 Administrador' : 'Membro') + '</div>' +
+                        '<div class="member-role">' + (isOwner ? 'Administrador' : 'Membro') + '</div>' +
                         '</div>';
                     membersListEl.appendChild(div);
                 });
@@ -1972,11 +2322,11 @@
         if (navigator.share) {
             navigator.share({ text: msg }).catch(function () {
                 copyToClipboard(msg);
-                showToast('Mensagem copiada! Cola e envia 📤');
+                showToast('Mensagem copiada. Cola e envia.');
             });
         } else {
             copyToClipboard(msg);
-            showToast('Mensagem copiada! Cola e envia 📤');
+            showToast('Mensagem copiada. Cola e envia.');
         }
     }
 
@@ -2095,7 +2445,6 @@
             detachListeners();
             currentGroupId = null;
             currentGroupName = null;
-            aiFabEl.style.display = 'none';
             showGroups();
             showToast('Saíste do grupo');
         }).catch(function (err) {
@@ -2120,8 +2469,7 @@
                 detachListeners();
                 currentGroupId = null;
                 currentGroupName = null;
-                aiFabEl.style.display = 'none';
-                showGroups();
+                    showGroups();
                 showToast('Grupo apagado');
             }).catch(function (err) { showToast('Erro: ' + err.message); });
         });
@@ -2165,13 +2513,11 @@
     // === AI Chat (Gemini) ===
     function openAiDrawer() {
         aiDrawerEl.style.display = 'flex';
-        aiFabEl.style.display = 'none';
         aiInputEl.focus();
     }
 
     function closeAiDrawer() {
         aiDrawerEl.style.display = 'none';
-        if (currentGroupId) aiFabEl.style.display = '';
     }
 
     function handleAiSend() {

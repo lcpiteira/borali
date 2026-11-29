@@ -10,7 +10,8 @@ Lista de compras cooperativa para férias: grupos com código de convite, lista 
 - IA: Gemini chamado diretamente do browser; a chave está na base de dados em `config/geminiApiKey` (nunca em ficheiros).
 - **Tudo tem de ser grátis** (Firebase Spark, GitHub Pages, Gemini free tier). Nunca adicionar serviços pagos nem dependências que exijam cartão.
 - HTML construído com strings: **escapar sempre texto dinâmico com `escapeHtml()`**.
-- O estilo visual usa emojis nos botões e títulos, cor primária verde (`--primary`) e cartões arredondados. Segue o que já existe em `style.css`; pensa primeiro no telemóvel.
+- Estilo visual "C + F": fundo creme (`--bg`), laranja para a ação principal (`--primary`), azul-petróleo para compras e valores positivos (`--teal`), títulos em Bricolage Grotesque (`--font-display`) e texto em Inter, cartões e botões muito arredondados. **Sem emojis na interface**: ícones em SVG de linha (ver `CATEGORY_ICONS` em `app.js`). Segue o que já existe em `style.css`; pensa primeiro no telemóvel.
+- Navegação do grupo: painel (`#viewHome`) → lista (`#viewList`) e despesas (`#viewExpenses`), alternados por `setView()`. Ações secundárias abrem em folhas (`.modal-overlay` + `.modal`) que sobem de baixo.
 - Valores em dinheiro guardam-se em cêntimos inteiros (`amountCents`).
 
 ## Dados (Realtime Database)
