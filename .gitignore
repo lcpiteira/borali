@@ -2,6 +2,7 @@
 .agents/
 .claude/
 .cursor/
-.github/
 _phoenix/
 _phoenix-output/
+.preview/
+scripts/node_modules/
