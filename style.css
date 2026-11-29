@@ -1340,3 +1340,208 @@ body {
 
 .ai-input-row .input-field { flex: 1; }
 .ai-input-row .btn { padding: 10px 14px; font-size: 1rem; }
+
+/* Price compare */
+.btn-prices {
+    margin-left: auto;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.modal-prices {
+    max-width: 520px;
+    max-height: 88vh;
+}
+
+.store-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.store-chip {
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    color: var(--text-secondary);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.store-chip.active {
+    border-color: var(--store-color);
+    background: var(--store-color);
+    color: #fff;
+}
+
+.price-search-row {
+    display: flex;
+    gap: 8px;
+}
+
+.price-search-row .input-field {
+    flex: 1;
+    min-width: 0;
+}
+
+.price-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+    gap: 8px;
+}
+
+.price-total {
+    border: 1.5px solid var(--border);
+    border-top: 4px solid var(--store-color);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    background: var(--card);
+}
+
+.price-total.best {
+    border-color: var(--primary);
+    border-top-color: var(--store-color);
+    background: var(--primary-light);
+}
+
+.price-total-store {
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.price-total-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.price-total-count {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+}
+
+.price-items {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.price-item {
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.price-item-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.price-item-qty {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.price-offer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1.5px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 7px 9px;
+}
+
+.price-offer.is-button {
+    cursor: pointer;
+}
+
+.price-offer.best {
+    border-color: var(--primary);
+}
+
+.price-offer.best .offer-price {
+    color: var(--primary-dark);
+}
+
+.price-offer.option {
+    margin-left: 12px;
+    background: transparent;
+    border-color: var(--border);
+}
+
+.price-offer.option.chosen {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+.price-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.price-offer-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.store-tag {
+    flex-shrink: 0;
+    background: var(--store-color);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    min-width: 66px;
+    text-align: center;
+}
+
+.offer-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.offer-name {
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.offer-details {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.offer-price {
+    font-weight: 700;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.price-loading,
+.price-missing {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    padding: 4px 2px;
+}
+
+.price-back {
+    margin-bottom: 8px;
+}
