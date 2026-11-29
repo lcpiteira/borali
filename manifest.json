@@ -4,8 +4,8 @@
     "description": "Lista de compras cooperativa para férias",
     "start_url": "./index.html",
     "display": "standalone",
-    "background_color": "#f8f9fa",
-    "theme_color": "#1a73e8",
+    "background_color": "#FFF7EF",
+    "theme_color": "#FFF7EF",
     "icons": [
         {
             "src": "favicon.svg",
