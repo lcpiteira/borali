@@ -129,6 +129,8 @@
     const homeItemsTitleEl = document.getElementById('homeItemsTitle');
     const homeItemsEl = document.getElementById('homeItems');
     const homeExpenseEl = document.getElementById('homeExpense');
+    const homeTransfersEl = document.getElementById('homeTransfers');
+    const homePeopleEl = document.getElementById('homePeople');
     const openDistributeBtn = document.getElementById('openDistributeBtn');
     const homeAddBtn = document.getElementById('homeAddBtn');
     let activeView = 'home'; // 'home' | 'list' | 'expenses'
@@ -387,12 +389,10 @@
                 setView('home');
                 return;
             }
-            detachListeners();
-            currentGroupId = null;
-            currentGroupName = null;
-            closeAiDrawer();
-            showGroups();
+            exitGroup();
         });
+        document.getElementById('brandHomeBtn').addEventListener('click', exitGroup);
+        document.getElementById('allGroupsLink').addEventListener('click', exitGroup);
         document.getElementById('listScreen').addEventListener('click', function (e) {
             var go = e.target.closest('[data-goto]');
             if (go) setView(go.getAttribute('data-goto'));
@@ -704,6 +704,7 @@
         if (ids.length === 0) {
             groupsListEl.innerHTML = '<div class="groups-empty"><h3>Ainda não tens grupos</h3>' +
                 '<p>Cria um grupo para as próximas férias ou entra num com o código que te enviaram.</p></div>';
+            groupsListEl.appendChild(newGroupCard());
             updateGroupStats([]);
             return;
         }
@@ -766,7 +767,17 @@
             });
             groupsListEl.appendChild(card);
         });
+        groupsListEl.appendChild(newGroupCard());
         updateGroupStats(summaries);
+    }
+
+    // Só aparece no desktop (no telemóvel há o botão fixo em baixo)
+    function newGroupCard() {
+        var btn = document.createElement('button');
+        btn.className = 'group-card group-card-new';
+        btn.textContent = '+ Novo grupo';
+        btn.addEventListener('click', function () { openSheet(createGroupModal, newGroupNameEl); });
+        return btn;
     }
 
     function updateGroupStats(summaries) {
@@ -929,9 +940,22 @@
         });
     }
 
+    function exitGroup() {
+        detachListeners();
+        currentGroupId = null;
+        currentGroupName = null;
+        closeAiDrawer();
+        showGroups();
+    }
+
     function setView(view) {
         if (view !== 'home' && view !== 'list' && view !== 'expenses') return;
         activeView = view;
+        document.querySelectorAll('.view-tab').forEach(function (tab) {
+            var on = tab.getAttribute('data-goto') === view;
+            tab.classList.toggle('active', on);
+            if (on) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+        });
         viewHomeEl.style.display = view === 'home' ? '' : 'none';
         viewListEl.style.display = view === 'list' ? '' : 'none';
         viewExpensesEl.style.display = view === 'expenses' ? '' : 'none';
@@ -1577,9 +1601,13 @@
         var hasAny = activeExpenses().length > 0 || activeSettlements().length > 0;
         peopleSectionEl.style.display = hasAny ? '' : 'none';
         if (!hasAny) return;
+        peopleBalancesEl.innerHTML = peopleHtml();
+    }
+
+    function peopleHtml() {
         var balances = computeBalances();
         var uids = Object.keys(currentMembers);
-        peopleBalancesEl.innerHTML = uids.map(function (uid, i) {
+        return uids.map(function (uid, i) {
             var v = balances[uid] || 0;
             var isMe = uid === currentUser.uid;
             var name = isMe ? 'Tu' : ((getMemberName(uid) || '').split(/\s+/)[0] || 'Alguém');
@@ -1702,11 +1730,32 @@
             homeItemsEl.appendChild(createItemCard(it, false));
         });
 
-        // Última despesa
-        var last = activeExpenses().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })[0];
+        // Quem deve a quem e saldo de cada um (colunas do desktop)
+        homeTransfersEl.innerHTML = transfers.map(function (t) {
+            var owe = t.fromUid === currentUser.uid;
+            var name = escapeHtml(shortName(getMemberName(owe ? t.toUid : t.fromUid)));
+            return '<div class="balance-line">' +
+                '<span>' + (owe ? 'Deves <strong>' + formatCents(t.amountCents) + '</strong> a ' + name
+                                : name + ' deve-te <strong>' + formatCents(t.amountCents) + '</strong>') + '</span>' +
+                '<button class="btn-link btn-settle"' + settleButtonAttrs(t) + '>' + (owe ? 'Já paguei' : 'Recebi') + '</button>' +
+                '</div>';
+        }).join('');
+        homeTransfersEl.querySelectorAll('.btn-settle').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                openSettleModal({
+                    fromUid: btn.getAttribute('data-from'),
+                    toUid: btn.getAttribute('data-to'),
+                    suggestedCents: parseInt(btn.getAttribute('data-cents'), 10) || 0
+                });
+            });
+        });
+        homePeopleEl.innerHTML = hasExpenses ? peopleHtml() : '';
+
+        // Despesas recentes (no telemóvel só se vê a primeira)
+        var recent = activeExpenses().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }).slice(0, 3);
         homeExpenseEl.innerHTML = '';
-        if (last) {
-            homeExpenseEl.appendChild(createExpenseCard(last));
+        if (recent.length) {
+            recent.forEach(function (e) { homeExpenseEl.appendChild(createExpenseCard(e)); });
         } else {
             homeExpenseEl.innerHTML = '<div class="empty-state"><strong>Ainda não há despesas</strong><p>Quando alguém pagar algo para o grupo, regista-o em Despesas.</p></div>';
         }

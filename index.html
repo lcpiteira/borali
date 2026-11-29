@@ -53,18 +53,21 @@
 
         <!-- Groups Screen -->
         <div class="screen groups-screen" id="groupsScreen" style="display: none;">
-            <div class="groups-header">
-                <h1 class="display">Olá, <span id="userNameGroups"></span></h1>
+            <div class="groups-bar">
+                <span class="desk-brand">Bora<span>Ali</span></span>
                 <button class="avatar-btn" id="accountBtn" aria-label="A tua conta"></button>
             </div>
-            <div class="stats-row">
-                <div class="stat-card">
-                    <div class="stat-value" id="statsPendingValue">0</div>
-                    <div class="stat-label">por comprar</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-value" id="statsBalanceValue">0,00 €</div>
-                    <div class="stat-label" id="statsBalanceLabel">o teu saldo</div>
+            <div class="groups-top">
+                <h1 class="display">Olá, <span id="userNameGroups"></span></h1>
+                <div class="stats-row">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statsPendingValue">0</div>
+                        <div class="stat-label">por comprar</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statsBalanceValue">0,00 €</div>
+                        <div class="stat-label" id="statsBalanceLabel">o teu saldo</div>
+                    </div>
                 </div>
             </div>
             <div class="section-head">
@@ -83,7 +86,13 @@
                 <button class="icon-btn" id="backToGroups" aria-label="Voltar">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
                 </button>
+                <button class="desk-brand" id="brandHomeBtn" aria-label="Voltar aos grupos">Bora<span>Ali</span></button>
                 <span class="top-bar-title" id="topBarTitle"></span>
+                <nav class="view-tabs" aria-label="Secções do grupo">
+                    <button class="view-tab active" data-goto="home">Painel</button>
+                    <button class="view-tab" data-goto="list">Lista</button>
+                    <button class="view-tab" data-goto="expenses">Despesas</button>
+                </nav>
                 <button class="pill-btn" id="groupInfoBtn">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 3v12M8 7l4-4 4 4"/></svg>
                     Convidar
@@ -92,31 +101,42 @@
 
             <!-- Painel do grupo -->
             <div class="view view-home" id="viewHome">
-                <div class="view-head">
-                    <h1 class="page-title" id="groupTitle">Grupo</h1>
-                    <div class="members-line">
-                        <div class="avatars" id="homeAvatars"></div>
-                        <span id="homeMembersText"></span>
+                <div class="view-head home-head">
+                    <div class="home-head-text">
+                        <button class="btn-link desk-only" id="allGroupsLink">← Todos os grupos</button>
+                        <h1 class="page-title" id="groupTitle">Grupo</h1>
+                        <div class="members-line">
+                            <div class="avatars" id="homeAvatars"></div>
+                            <span id="homeMembersText"></span>
+                        </div>
+                    </div>
+                    <div class="bottom-bar" id="homeBar">
+                        <button class="btn btn-outline btn-lg" id="openDistributeBtn">Dividir compras</button>
+                        <button class="btn btn-dark btn-lg" id="homeAddBtn">+ Adicionar</button>
                     </div>
                 </div>
                 <div id="homeRunBanner"></div>
-                <div class="home-stats">
-                    <button class="stat-tile" id="statPending" data-goto="list"></button>
-                    <button class="stat-tile coral" id="statBalance" data-goto="expenses"></button>
-                </div>
-                <div class="section-row">
-                    <h2 id="homeItemsTitle">Por comprar</h2>
-                    <button class="btn-link" data-goto="list">Ver lista toda</button>
-                </div>
-                <div class="items-list" id="homeItems"></div>
-                <div class="section-row">
-                    <h2>Última despesa</h2>
-                    <button class="btn-link" data-goto="expenses">Ver todas</button>
-                </div>
-                <div id="homeExpense"></div>
-                <div class="bottom-bar" id="homeBar">
-                    <button class="btn btn-outline btn-lg" id="openDistributeBtn">Dividir compras</button>
-                    <button class="btn btn-dark btn-lg" id="homeAddBtn">+ Adicionar</button>
+                <div class="home-grid">
+                    <section class="home-col">
+                        <button class="stat-tile home-pending" id="statPending" data-goto="list"></button>
+                        <div class="section-row home-items-head">
+                            <h2 id="homeItemsTitle">Por comprar</h2>
+                            <button class="btn-link" data-goto="list">Ver lista toda</button>
+                        </div>
+                        <div class="items-list home-items" id="homeItems"></div>
+                    </section>
+                    <section class="home-col">
+                        <button class="stat-tile coral home-balance" id="statBalance" data-goto="expenses"></button>
+                        <div class="balance-transfers desk-only" id="homeTransfers"></div>
+                        <div class="people-row desk-only" id="homePeople"></div>
+                    </section>
+                    <section class="home-col">
+                        <div class="section-row home-expenses-head">
+                            <h2>Despesas recentes</h2>
+                            <button class="btn-link" data-goto="expenses">Ver todas</button>
+                        </div>
+                        <div class="expenses-list home-expenses" id="homeExpense"></div>
+                    </section>
                 </div>
             </div>
 
@@ -168,11 +188,13 @@
                     <div class="section-row"><h2>Saldo de cada um</h2></div>
                     <div class="people-row" id="peopleBalances"></div>
                 </div>
-                <div class="section-row">
-                    <h2>Todas as despesas</h2>
-                    <span class="muted" id="expensesCount">0</span>
+                <div class="expenses-col">
+                    <div class="section-row" id="expensesHead">
+                        <h2>Todas as despesas</h2>
+                        <span class="muted" id="expensesCount">0</span>
+                    </div>
+                    <div class="expenses-list" id="expensesList"></div>
                 </div>
-                <div class="expenses-list" id="expensesList"></div>
                 <div class="bottom-bar" id="addExpenseBar">
                     <button class="btn btn-dark btn-lg" id="addExpenseBtn">+ Nova despesa</button>
                 </div>
