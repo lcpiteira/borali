@@ -9,6 +9,7 @@ Lista de compras cooperativa para férias — organiza as compras em grupo!
 - 📝 **Lista de compras** — Adiciona artigos com quantidade e unidade
 - ✅ **Marcar como comprado** — Todos veem em tempo real
 - 👑 **Admin do grupo** — Pode eliminar o grupo e gerir membros
+- 💰 **Comparar preços** — Estima o custo da lista no Continente, Pingo Doce, Auchan e Lidl (cada grupo escolhe as lojas)
 - 📱 **PWA** — Funciona como app no telemóvel
 
 ## Setup
@@ -61,6 +62,20 @@ Lista de compras cooperativa para férias — organiza as compras em grupo!
 3. Settings → Pages → Source: "main" branch, pasta "/ (root)"
 4. No Firebase Console → Authentication → Authorized domains → adiciona o domínio do GitHub Pages (ex: `teu-user.github.io`)
 
+### 4. Proxy de preços (opcional, Cloudflare Workers grátis)
+
+Os supermercados não têm API pública nem permitem pedidos do browser (CORS). O comparador usa um
+pequeno proxy em `worker/` que lê as páginas de pesquisa de cada loja e devolve JSON. Corre no plano
+grátis da Cloudflare Workers (100 mil pedidos por dia, sem cartão).
+
+1. Cria uma conta grátis em https://dash.cloudflare.com/sign-up
+2. Na pasta `worker/`: `npx wrangler login` e depois `npx wrangler deploy`
+3. Copia o URL que aparece (ex: `https://borali-precos.<conta>.workers.dev`) para `PRICE_PROXY_URL` no `app.js`
+
+Sem o URL configurado, o botão "💰 Preços" mostra que o comparador ainda não está ligado.
+O proxy só responde a pedidos de `ALLOWED_ORIGINS` (em `worker/wrangler.toml`) e guarda os resultados
+em cache durante 6 horas. Se um site mudar e o parser de uma loja deixar de funcionar, as outras continuam.
+
 ## Estrutura da Base de Dados
 
 ```
@@ -95,6 +110,9 @@ Lista de compras cooperativa para férias — organiza as compras em grupo!
 │               ├── checkedBy
 │               ├── checkedByName
 │               └── checkedAt
+│       └── settings/
+│           └── priceStores/
+│               └── {continente|pingodoce|auchan|lidl}: false   (omisso = loja ligada)
 └── codes/
     └── {CODE}: {groupId}
 ```

@@ -6,3 +6,5 @@ _phoenix/
 _phoenix-output/
 .preview/
 scripts/node_modules/
+worker/.wrangler/
+worker/node_modules/

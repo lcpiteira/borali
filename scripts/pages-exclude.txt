@@ -1,2 +1,3 @@
 # Documentação que não faz parte do site
 SETUP_FIREBASE.md
+worker/

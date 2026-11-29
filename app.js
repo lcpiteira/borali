@@ -45,6 +45,14 @@
     let listeners = [];
     let gisTokenClient = null;
     const GEMINI_MODEL = 'gemini-2.5-flash';
+    // URL do proxy de preços (Cloudflare Worker em worker/). Vazio = comparador desligado.
+    const PRICE_PROXY_URL = 'https://borali-precos.lcpiteira.workers.dev';
+    const PRICE_STORES = [
+        { key: 'continente', label: 'Continente', color: '#e2231a' },
+        { key: 'pingodoce',  label: 'Pingo Doce', color: '#5a9a1f' },
+        { key: 'auchan',     label: 'Auchan',     color: '#d6001c' },
+        { key: 'lidl',       label: 'Lidl',       color: '#0050aa' }
+    ];
     let geminiApiKey = null;
 
     // === DOM Elements ===
@@ -150,6 +158,20 @@
     const aiMessagesEl = document.getElementById('aiMessages');
     const aiInputEl = document.getElementById('aiInput');
     const aiSendBtn = document.getElementById('aiSendBtn');
+
+    // === Price Compare DOM ===
+    const openPricesBtn = document.getElementById('openPricesBtn');
+    const pricesModal = document.getElementById('pricesModal');
+    const closePricesModalBtn = document.getElementById('closePricesModal');
+    const storeChipsEl = document.getElementById('storeChips');
+    const priceSearchInputEl = document.getElementById('priceSearchInput');
+    const priceSearchBtn = document.getElementById('priceSearchBtn');
+    const pricesContentEl = document.getElementById('pricesContent');
+    let groupPriceStores = {}; // storeKey -> false quando desligada (omisso = ligada)
+    let priceResultsCache = {}; // query normalizada -> { status, results }
+    let priceSelections = {}; // itemId -> { storeKey: productId }
+    let priceExpanded = null; // 'itemId|storeKey'
+    let priceSearchQuery = null; // pesquisa livre ativa (null = comparar a lista)
 
     // === Init ===
     populateCategorySelects();
@@ -337,6 +359,7 @@
             else if (expenseModal.style.display !== 'none') closeExpenseModal();
             else if (settleModal.style.display !== 'none') closeSettleModal();
             else if (transferAdminModal.style.display !== 'none') closeTransferAdminModal();
+            else if (pricesModal.style.display !== 'none') closePricesModal();
         });
         closeDistributeModalBtn.addEventListener('click', closeDistributeModal);
         distributeModal.addEventListener('click', function (e) {
@@ -370,6 +393,22 @@
             if (e.target === settleModal) closeSettleModal();
         });
         confirmSettleBtn.addEventListener('click', handleConfirmSettle);
+
+        // Price compare events
+        openPricesBtn.addEventListener('click', openPricesModal);
+        closePricesModalBtn.addEventListener('click', closePricesModal);
+        pricesModal.addEventListener('click', function (e) {
+            if (e.target === pricesModal) closePricesModal();
+        });
+        priceSearchBtn.addEventListener('click', handlePriceSearch);
+        priceSearchInputEl.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') handlePriceSearch();
+        });
+        storeChipsEl.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-store]');
+            if (btn) toggleGroupStore(btn.getAttribute('data-store'));
+        });
+        pricesContentEl.addEventListener('click', handlePricesContentClick);
 
         // AI events
         setupAiFabDrag();
@@ -740,6 +779,9 @@
         currentMembers = {};
         currentExpenses = {};
         currentSettlements = {};
+        groupPriceStores = {};
+        priceResultsCache = {};
+        priceSelections = {};
         viewMode = 'mine';
         setActiveTab('list');
         groupTitleEl.textContent = groupData.name;
@@ -775,6 +817,10 @@
         attachListener(db.ref('groups/' + gid + '/settlements'), function (snap) {
             currentSettlements = snap.val() || {};
             renderExpensesView();
+        });
+        attachListener(db.ref('groups/' + gid + '/settings/priceStores'), function (snap) {
+            groupPriceStores = snap.val() || {};
+            if (pricesModal.style.display !== 'none') renderPricesModal();
         });
     }
 
@@ -1534,6 +1580,336 @@
             closeSettleModal();
             showToast('Liquidação registada ✓');
         }).catch(function (err) { showToast('Erro: ' + err.message); });
+    }
+
+    // === Price Compare ===
+    function getPriceProxyUrl() {
+        return (window.BORALI_PRICE_PROXY_URL || PRICE_PROXY_URL || '').replace(/\/+$/, '');
+    }
+
+    function isStoreEnabled(key) {
+        return groupPriceStores[key] !== false;
+    }
+
+    function enabledPriceStores() {
+        return PRICE_STORES.filter(function (s) { return isStoreEnabled(s.key); });
+    }
+
+    function getPriceStore(key) {
+        for (var i = 0; i < PRICE_STORES.length; i++) {
+            if (PRICE_STORES[i].key === key) return PRICE_STORES[i];
+        }
+        return { key: key, label: key, color: '#888' };
+    }
+
+    function toggleGroupStore(key) {
+        if (!currentGroupId) return;
+        db.ref('groups/' + currentGroupId + '/settings/priceStores/' + key).set(!isStoreEnabled(key)).catch(function (err) {
+            showToast('Erro: ' + err.message);
+        });
+    }
+
+    function normalizeSearchText(str) {
+        return String(str || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+            .replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    var PRICE_STOPWORDS = ['de', 'da', 'do', 'das', 'dos', 'para', 'com', 'sem', 'em', 'e', 'a', 'o', 'ao', 'na', 'no'];
+
+    function searchStem(word) {
+        return word.length > 4 ? word.replace(/(es|s)$/, '') : word;
+    }
+
+    // Nível de correspondência de um produto face à pesquisa: 0 = não corresponde; 1 = corresponde;
+    // 2 = corresponde e o nome começa pela palavra principal (ex.: "Azeite …" e não "Atum em Azeite").
+    function productMatchScore(product, query) {
+        var words = normalizeSearchText(query).split(' ').filter(function (w) {
+            return w && PRICE_STOPWORDS.indexOf(w) === -1;
+        });
+        if (!words.length) return 1;
+        var name = normalizeSearchText(product.name);
+        var brand = normalizeSearchText(product.brand);
+        if (brand && name.indexOf(brand + ' ') === 0) name = name.slice(brand.length + 1);
+        var padded = ' ' + name + ' ' + brand + ' ';
+        var main = searchStem(words[0]);
+        if (padded.indexOf(' ' + main) === -1) return 0;
+        var hits = words.filter(function (w) { return padded.indexOf(' ' + searchStem(w)) !== -1; }).length;
+        if (hits / words.length < 0.5) return 0;
+        return name.indexOf(main) === 0 ? 2 : 1;
+    }
+
+    // Produtos que correspondem, só do melhor nível de correspondência, por ordem do site.
+    function matchingProducts(entry, storeKey, query) {
+        var r = entry && entry.results && entry.results[storeKey];
+        if (!r || !r.ok || !r.products) return [];
+        var scored = r.products.map(function (p) { return { p: p, s: productMatchScore(p, query) }; })
+            .filter(function (x) { return x.s > 0; });
+        var best = scored.reduce(function (m, x) { return Math.max(m, x.s); }, 0);
+        return scored.filter(function (x) { return x.s === best; }).map(function (x) { return x.p; });
+    }
+
+    function fetchPrices(query) {
+        var key = normalizeSearchText(query);
+        var cached = priceResultsCache[key];
+        if (cached && cached.status !== 'error') return cached.promise || Promise.resolve(cached);
+        var entry = { status: 'loading', results: null };
+        priceResultsCache[key] = entry;
+        var url = getPriceProxyUrl() + '/search?limit=10&stores=' +
+            PRICE_STORES.map(function (s) { return s.key; }).join(',') + '&q=' + encodeURIComponent(query);
+        entry.promise = fetch(url).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+        }).then(function (data) {
+            entry.status = 'done';
+            entry.results = data.results || {};
+            return entry;
+        }).catch(function () {
+            entry.status = 'error';
+            return entry;
+        });
+        return entry.promise;
+    }
+
+    function getPriceEntry(query) {
+        return priceResultsCache[normalizeSearchText(query)] || null;
+    }
+
+    function pendingItemsForPrices() {
+        return Object.keys(currentItems).map(function (id) {
+            var it = currentItems[id];
+            it._id = id;
+            return it;
+        }).filter(function (it) { return !it.checked; }).sort(function (a, b) {
+            return (a.name || '').localeCompare(b.name || '', 'pt');
+        });
+    }
+
+    // Produto escolhido para um artigo numa loja: o que o utilizador tocou ou, por defeito, o mais barato.
+    function selectedOffer(item, storeKey) {
+        var matches = matchingProducts(getPriceEntry(item.name), storeKey, item.name);
+        if (!matches.length) return null;
+        var chosenId = priceSelections[item._id] && priceSelections[item._id][storeKey];
+        for (var i = 0; chosenId && i < matches.length; i++) {
+            if (matches[i].id === chosenId) return matches[i];
+        }
+        return matches.reduce(function (best, p) { return p.priceCents < best.priceCents ? p : best; }, matches[0]);
+    }
+
+    function itemMultiplier(item) {
+        return Math.max(1, parseInt(item.quantity, 10) || 1);
+    }
+
+    function openPricesModal() {
+        priceSearchQuery = null;
+        priceExpanded = null;
+        priceSearchInputEl.value = '';
+        pricesModal.style.display = 'flex';
+        renderPricesModal();
+        if (!getPriceProxyUrl()) return;
+        loadListPrices();
+    }
+
+    function closePricesModal() {
+        pricesModal.style.display = 'none';
+    }
+
+    // Pede os preços de cada artigo (3 de cada vez) e volta a desenhar à medida que chegam.
+    function loadListPrices() {
+        var queue = pendingItemsForPrices().map(function (it) { return it.name; }).filter(function (name, i, arr) {
+            return name && arr.indexOf(name) === i && !getPriceEntry(name);
+        });
+        var running = 0;
+        function next() {
+            if (pricesModal.style.display === 'none') return;
+            while (running < 3 && queue.length) {
+                running++;
+                fetchPrices(queue.shift()).then(function () {
+                    running--;
+                    if (pricesModal.style.display !== 'none' && priceSearchQuery === null) renderPricesModal();
+                    next();
+                });
+            }
+        }
+        next();
+        if (queue.length || running) renderPricesModal();
+    }
+
+    function handlePriceSearch() {
+        var q = priceSearchInputEl.value.trim();
+        if (q.length < 2) {
+            showToast('Escreve pelo menos 2 letras');
+            return;
+        }
+        if (!getPriceProxyUrl()) return;
+        priceSearchQuery = q;
+        renderPricesModal();
+        fetchPrices(q).then(function () {
+            if (priceSearchQuery === q) renderPricesModal();
+        });
+    }
+
+    function handlePricesContentClick(e) {
+        var el = e.target.closest('[data-action]');
+        if (!el) return;
+        var action = el.getAttribute('data-action');
+        if (action === 'back-to-list') {
+            priceSearchQuery = null;
+            priceSearchInputEl.value = '';
+            renderPricesModal();
+            loadListPrices();
+        } else if (action === 'toggle-offers') {
+            var key = el.getAttribute('data-item') + '|' + el.getAttribute('data-store');
+            priceExpanded = priceExpanded === key ? null : key;
+            renderPricesModal();
+        } else if (action === 'choose-offer') {
+            var itemId = el.getAttribute('data-item');
+            if (!priceSelections[itemId]) priceSelections[itemId] = {};
+            priceSelections[itemId][el.getAttribute('data-store')] = el.getAttribute('data-product');
+            priceExpanded = null;
+            renderPricesModal();
+        } else if (action === 'retry') {
+            Object.keys(priceResultsCache).forEach(function (k) {
+                if (priceResultsCache[k].status === 'error') delete priceResultsCache[k];
+            });
+            if (priceSearchQuery) handlePriceSearch(); else loadListPrices();
+        }
+    }
+
+    function renderPricesModal() {
+        storeChipsEl.innerHTML = PRICE_STORES.map(function (s) {
+            var on = isStoreEnabled(s.key);
+            return '<button type="button" class="store-chip' + (on ? ' active' : '') + '" data-store="' + s.key + '" style="--store-color:' + s.color + '">' +
+                (on ? '✓ ' : '') + escapeHtml(s.label) + '</button>';
+        }).join('');
+
+        if (!getPriceProxyUrl()) {
+            pricesContentEl.innerHTML = '<div class="empty-state"><div class="emoji">🔌</div><p>O comparador ainda não está ligado. Falta publicar o proxy de preços (ver README).</p></div>';
+            return;
+        }
+        if (!enabledPriceStores().length) {
+            pricesContentEl.innerHTML = '<div class="empty-state"><div class="emoji">🏪</div><p>Liga pelo menos um supermercado acima.</p></div>';
+            return;
+        }
+        pricesContentEl.innerHTML = priceSearchQuery === null ? renderListComparison() : renderPriceSearch(priceSearchQuery);
+    }
+
+    function renderOfferRow(p, storeKey, extraClass, attrs) {
+        var store = getPriceStore(storeKey);
+        var details = [p.brand && normalizeSearchText(p.name).indexOf(normalizeSearchText(p.brand)) === -1 ? p.brand : '', p.size, p.unitPrice]
+            .filter(Boolean).join(' · ');
+        return '<div class="price-offer' + (extraClass || '') + '"' + (attrs || '') + '>' +
+            '<span class="store-tag" style="--store-color:' + store.color + '">' + escapeHtml(store.label) + '</span>' +
+            '<span class="offer-info"><span class="offer-name">' + escapeHtml(p.name) + '</span>' +
+            (details ? '<span class="offer-details">' + escapeHtml(details) + '</span>' : '') + '</span>' +
+            '<span class="offer-price">' + formatCents(p.priceCents) + '</span>' +
+            '</div>';
+    }
+
+    function renderListComparison() {
+        var items = pendingItemsForPrices();
+        if (!items.length) {
+            return '<div class="empty-state"><div class="emoji">✨</div><p>Não há artigos por comprar. Usa a pesquisa acima para ver um produto.</p></div>';
+        }
+        var stores = enabledPriceStores();
+        var loading = 0;
+        var failed = 0;
+        var totals = {};
+        stores.forEach(function (s) { totals[s.key] = { cents: 0, found: 0, failed: 0 }; });
+
+        var rowsHtml = items.map(function (item) {
+            var entry = getPriceEntry(item.name);
+            var mult = itemMultiplier(item);
+            var head = '<div class="price-item-head"><span class="price-item-name">' + escapeHtml(item.name) + '</span>' +
+                (mult > 1 ? '<span class="price-item-qty">×' + mult + '</span>' : '') + '</div>';
+            if (!entry || entry.status === 'loading') {
+                loading++;
+                return '<div class="price-item">' + head + '<div class="price-loading">A procurar preços…</div></div>';
+            }
+            if (entry.status === 'error') {
+                failed++;
+                return '<div class="price-item">' + head + '<div class="price-missing">Não foi possível obter preços.</div></div>';
+            }
+            var offers = [];
+            stores.forEach(function (s) {
+                var storeResult = entry.results[s.key];
+                if (!storeResult || !storeResult.ok) totals[s.key].failed++;
+                var offer = selectedOffer(item, s.key);
+                if (!offer) return;
+                totals[s.key].cents += offer.priceCents * mult;
+                totals[s.key].found++;
+                offers.push({ store: s.key, product: offer });
+            });
+            offers.sort(function (a, b) { return a.product.priceCents - b.product.priceCents; });
+            var offersHtml = offers.map(function (o, i) {
+                var key = item._id + '|' + o.store;
+                var html = renderOfferRow(o.product, o.store, (i === 0 && offers.length > 1 ? ' best' : '') + ' is-button',
+                    ' data-action="toggle-offers" data-item="' + item._id + '" data-store="' + o.store + '"');
+                if (priceExpanded === key) {
+                    html += '<div class="price-options">' + matchingProducts(entry, o.store, item.name).map(function (p) {
+                        return renderOfferRow(p, o.store, ' option is-button' + (p.id === o.product.id ? ' chosen' : ''),
+                            ' data-action="choose-offer" data-item="' + item._id + '" data-store="' + o.store + '" data-product="' + escapeHtml(p.id) + '"');
+                    }).join('') + '</div>';
+                }
+                return html;
+            }).join('');
+            if (!offers.length) offersHtml = '<div class="price-missing">Sem resultados nos supermercados escolhidos.</div>';
+            return '<div class="price-item">' + head + offersHtml + '</div>';
+        }).join('');
+
+        var maxFound = 0;
+        stores.forEach(function (s) { maxFound = Math.max(maxFound, totals[s.key].found); });
+        var ranked = stores.slice().sort(function (a, b) {
+            var ta = totals[a.key], tb = totals[b.key];
+            if (tb.found !== ta.found) return tb.found - ta.found;
+            return ta.cents - tb.cents;
+        });
+        var summaryHtml = '<div class="price-summary">' + ranked.map(function (s, i) {
+            var t = totals[s.key];
+            var isBest = i === 0 && t.found > 0 && t.found === maxFound && loading === 0;
+            return '<div class="price-total' + (isBest ? ' best' : '') + '" style="--store-color:' + s.color + '">' +
+                '<div class="price-total-store">' + escapeHtml(s.label) + (isBest ? ' 🏆' : '') + '</div>' +
+                '<div class="price-total-value">' + (t.found ? formatCents(t.cents) : '—') + '</div>' +
+                '<div class="price-total-count">' + (!t.found && t.failed ? 'sem resposta da loja' : t.found + '/' + items.length + ' artigos') + '</div>' +
+                '</div>';
+        }).join('') + '</div>';
+
+        var note = loading
+            ? '<p class="info-note">A procurar preços… (' + (items.length - loading) + '/' + items.length + ')</p>'
+            : '<p class="info-note">Estimativa: o mais barato que corresponde a cada artigo × quantidade. Toca num produto para escolher outro.</p>';
+        var retry = failed ? '<button type="button" class="btn-link" data-action="retry">↻ Tentar outra vez</button>' : '';
+        return summaryHtml + note + retry + '<div class="price-items">' + rowsHtml + '</div>';
+    }
+
+    function renderPriceSearch(query) {
+        var back = '<button type="button" class="btn-link price-back" data-action="back-to-list">← Voltar à lista</button>';
+        var entry = getPriceEntry(query);
+        if (!entry || entry.status === 'loading') {
+            return back + '<div class="price-loading">A procurar «' + escapeHtml(query) + '»…</div>';
+        }
+        if (entry.status === 'error') {
+            return back + '<div class="price-missing">Não foi possível obter preços. <button type="button" class="btn-link" data-action="retry">↻ Tentar outra vez</button></div>';
+        }
+        var all = [];
+        enabledPriceStores().forEach(function (s) {
+            var r = entry.results[s.key];
+            if (!r || !r.ok) return;
+            r.products.filter(function (p) { return productMatchScore(p, query) > 0; }).slice(0, 5).forEach(function (p) {
+                all.push({ store: s.key, product: p });
+            });
+        });
+        if (!all.length) return back + '<div class="price-missing">Sem resultados para «' + escapeHtml(query) + '».</div>';
+        all.sort(function (a, b) { return a.product.priceCents - b.product.priceCents; });
+        var failedStores = enabledPriceStores().filter(function (s) {
+            return entry.results[s.key] && !entry.results[s.key].ok;
+        }).map(function (s) { return s.label; });
+        return back +
+            (failedStores.length ? '<p class="info-note">Sem resposta de: ' + escapeHtml(failedStores.join(', ')) + '</p>' : '') +
+            '<div class="price-items"><div class="price-item">' + all.map(function (o, i) {
+                var row = renderOfferRow(o.product, o.store, i === 0 ? ' best' : '');
+                return o.product.url
+                    ? '<a class="price-offer-link" href="' + escapeHtml(o.product.url) + '" target="_blank" rel="noopener">' + row + '</a>'
+                    : row;
+            }).join('') + '</div></div>';
     }
 
     // === Group Info Modal ===
