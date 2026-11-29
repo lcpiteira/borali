@@ -4,3 +4,9 @@ compatibility_date = "2026-11-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://lcpiteira.github.io,http://localhost,http://127.0.0.1"
+
+# Acesso ao MCP oficial do Continente (login do dono, só catalog:read).
+# Criado com: npx wrangler kv namespace create CONTINENTE_KV
+[[kv_namespaces]]
+binding = "CONTINENTE_KV"
+id = "d7d1c6d9bea54d05b4f498d6531e6400"
