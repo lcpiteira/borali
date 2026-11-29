@@ -122,6 +122,8 @@ export default {
     { name: 'home-mobile', screen: 'home', caption: 'Painel do grupo · telemóvel' },
     { name: 'list-mobile', screen: 'list', caption: 'Lista de compras · telemóvel' },
     { name: 'expenses-mobile', screen: 'expenses', caption: 'Despesas · telemóvel' },
+    { name: 'groups-desktop', screen: 'groups', viewport: 'desktop', caption: 'Grupos · computador' },
+    { name: 'home-desktop', screen: 'home', viewport: 'desktop', caption: 'Painel do grupo · computador' },
     { name: 'list-desktop', screen: 'list', viewport: 'desktop', caption: 'Lista de compras · computador' },
   ],
 
@@ -134,6 +136,6 @@ Exemplos de "seed" num shot (fundido em profundidade; null apaga):
   sem grupos:            { "db": { "users": { "u-luis": { "groups": null } } } }  (o ecrã "groups" espera por um elemento na lista; a mensagem vazia conta)
 Seletores úteis: .group-card, #statPending (abre a lista), #statBalance (abre as despesas), [data-goto=home|list|expenses],
 .item-check, .item-main (abre a edição), #itemName, #addItemBtn, #addExpenseBtn, #groupInfoBtn, #aiFab, #aiSendBtn,
-#openDistributeBtn, #startRunBtn, #openCreateBtn, #openJoinBtn.
+#openDistributeBtn, #startRunBtn, #openCreateBtn, #openJoinBtn. No computador (>= 900px): .view-tab[data-goto=...], #brandHomeBtn.
 IA: "mockAI": { "parts": [{ "text": "..." }] } ou "mockAI": "texto" simula a resposta do Gemini.`,
 };
