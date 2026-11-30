@@ -11,7 +11,7 @@ Lista de compras cooperativa para férias: grupos com código de convite, lista 
 - **Tudo tem de ser grátis** (Firebase Spark, GitHub Pages, Gemini free tier). Nunca adicionar serviços pagos nem dependências que exijam cartão.
 - HTML construído com strings: **escapar sempre texto dinâmico com `escapeHtml()`**.
 - Estilo visual "C + F": fundo creme (`--bg`), laranja para a ação principal (`--primary`), azul-petróleo para compras e valores positivos (`--teal`), títulos em Bricolage Grotesque (`--font-display`) e texto em Inter, cartões e botões muito arredondados. **Sem emojis na interface**: ícones em SVG de linha (ver `CATEGORY_ICONS` em `app.js`). Segue o que já existe em `style.css`; pensa primeiro no telemóvel.
-- Navegação do grupo: painel (`#viewHome`) → lista (`#viewList`) e despesas (`#viewExpenses`), alternados por `setView()`. Ações secundárias abrem em folhas (`.modal-overlay` + `.modal`) que sobem de baixo.
+- Navegação do grupo: painel (`#viewHome`) → lista (`#viewList`), preços (`#viewPrices`, aberta pela faixa da lista) e despesas (`#viewExpenses`), alternados por `setView()`. "Enviar lista" (copiar para IA, partilhar, carrinho Continente) é uma folha própria (`#sendListModal`); o carrinho Continente abre em `#basketModal`, fora do comparador. Ações secundárias abrem em folhas (`.modal-overlay` + `.modal`) que sobem de baixo.
 - Responsivo: o CSS base é o telemóvel; a partir de 900px (`@media (min-width: 900px)` no fim de `style.css`) entra o layout de computador (barra de topo com separadores Painel/Lista/Despesas, painel em três colunas, grupos em grelha). Testa sempre as duas larguras.
 - Valores em dinheiro guardam-se em cêntimos inteiros (`amountCents`).
 

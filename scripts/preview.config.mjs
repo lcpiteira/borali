@@ -90,6 +90,31 @@ export default {
     const db = seed ? JSON.parse(JSON.stringify(seed.db || {})) : {};
     if (mockAI) db.config = { ...(db.config || {}), geminiApiKey: 'preview' };
     window.__FAKE_FIREBASE__ = { user: seed ? seed.user : null, data: db };
+
+    // Proxy de preços simulado (sem rede): preços inventados mas estáveis por artigo e loja.
+    // "seed": { "continenteOwner": true } faz aparecer o carrinho Continente.
+    const realFetch = window.fetch;
+    const factors = { continente: 1.0, pingodoce: 1.07, auchan: 0.96, lidl: 0.9 };
+    const json = (body) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    window.fetch = function (url) {
+      const u = String(url);
+      if (!/workers\.dev|borali-precos/.test(u)) return realFetch.apply(this, arguments);
+      if (u.includes('/continente/status')) return json({ owner: !!(seed && seed.continenteOwner), basket: !!(seed && seed.continenteOwner) });
+      if (u.includes('/continente/basket')) return json({ results: [], basket: { totalCents: 0 } });
+      const q = new URL(u).searchParams.get('q') || '';
+      let h = 7;
+      for (const ch of q) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+      const base = 79 + (h % 450);
+      const results = {};
+      Object.keys(factors).forEach((k) => {
+        const own = k === 'lidl' ? 'Milbona' : (k === 'continente' ? 'Continente' : 'Marca própria');
+        results[k] = { ok: true, products: [
+          { id: k + '-' + h + '-1', name: q + ' ' + own, brand: own, priceCents: Math.round(base * factors[k]), size: '1 un', unitPrice: null, url: 'https://example.com' },
+          { id: k + '-' + h + '-2', name: q + ' Premium', brand: 'Premium', priceCents: Math.round(base * factors[k] * 1.45), size: '1 un', unitPrice: null, url: 'https://example.com' },
+        ] };
+      });
+      return new Promise((r) => setTimeout(() => r(new Response(JSON.stringify({ query: q, results }), { status: 200 })), 120));
+    };
   },
 
   intercept: [
@@ -114,6 +139,9 @@ export default {
     addExpense: { label: 'Modal de nova despesa', steps: [...openExpenses, { click: '#addExpenseBtn' }, { wait: 200 }] },
     groupInfo: { label: 'Modal de convite e membros', steps: [...openGroup, { click: '#groupInfoBtn' }, { wait: 200 }] },
     ai: { label: 'Assistente IA aberto', steps: [...openList, { click: '#aiFab' }, { wait: 200 }] },
+    prices: { label: 'Vista de preços (proxy simulado)', steps: [...openList, { click: '#openPricesBtn' }, { wait: 1500 }] },
+    sendList: { label: 'Folha "Enviar lista"', steps: [...openList, { click: '#openSendListBtn' }, { wait: 300 }] },
+    basket: { label: 'Carrinho Continente (usar com "seed": { "continenteOwner": true })', steps: [...openList, { click: '#openSendListBtn' }, { wait: 400 }, { click: '#sendToBasketBtn' }, { wait: 1500 }] },
   },
 
   defaultShots: [
@@ -137,5 +165,6 @@ Exemplos de "seed" num shot (fundido em profundidade; null apaga):
 Seletores úteis: .group-card, #statPending (abre a lista), #statBalance (abre as despesas), [data-goto=home|list|expenses],
 .item-check, .item-main (abre a edição), #itemName, #addItemBtn, #addExpenseBtn, #groupInfoBtn, #aiFab, #aiSendBtn,
 #openDistributeBtn, #startRunBtn, #openCreateBtn, #openJoinBtn. No computador (>= 900px): .view-tab[data-goto=...], #brandHomeBtn.
+Preços: o proxy é simulado (preços inventados e estáveis); "continenteOwner": true no seed mostra o carrinho Continente.
 IA: "mockAI": { "parts": [{ "text": "..." }] } ou "mockAI": "texto" simula a resposta do Gemini.`,
 };
