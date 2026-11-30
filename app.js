@@ -228,7 +228,7 @@
     let priceSearchQuery = null; // pesquisa livre ativa (null = comparar a lista)
     const copyListBtn = document.getElementById('copyListBtn');
     const sendToBasketBtn = document.getElementById('sendToBasketBtn');
-    let continenteBasketAccess = null; // null = por verificar; true/false depois de perguntar ao proxy
+    let continenteBasketAccess = null; // { uid, allowed } do utilizador verificado (null = por verificar)
     let basketMode = false; // revisão do envio para o carrinho Continente
     let basketDraft = {}; // itemId -> { checked, quantity }
     let basketSending = false;
@@ -293,6 +293,7 @@
                 showGroups();
             } else {
                 currentUser = null;
+                continenteBasketAccess = null;
                 showScreen('login');
             }
         });
@@ -2358,19 +2359,22 @@
 
     // Pergunta ao proxy se o utilizador atual pode enviar para o carrinho (só o dono do login Continente).
     function checkContinenteBasketAccess() {
-        if (continenteBasketAccess !== null) {
-            sendToBasketBtn.style.display = continenteBasketAccess ? '' : 'none';
-            return;
-        }
         sendToBasketBtn.style.display = 'none';
         if (!getPriceProxyUrl() || !currentUser || !currentUser.getIdToken) return;
+        var uid = currentUser.uid;
+        if (continenteBasketAccess && continenteBasketAccess.uid === uid) {
+            sendToBasketBtn.style.display = continenteBasketAccess.allowed ? '' : 'none';
+            return;
+        }
         currentUser.getIdToken().then(function (idToken) {
             return fetch(getPriceProxyUrl() + '/continente/status', { headers: { 'Authorization': 'Bearer ' + idToken } });
         }).then(function (res) {
             return res.ok ? res.json() : null;
         }).then(function (data) {
-            continenteBasketAccess = !!(data && data.owner && data.basket);
-            sendToBasketBtn.style.display = continenteBasketAccess ? '' : 'none';
+            var allowed = !!(data && data.owner && data.basket);
+            continenteBasketAccess = { uid: uid, allowed: allowed };
+            // Só mostra se ainda for o mesmo utilizador (pode ter mudado de conta entretanto).
+            sendToBasketBtn.style.display = allowed && currentUser && currentUser.uid === uid ? '' : 'none';
         }).catch(function () {
             sendToBasketBtn.style.display = 'none';
         });
