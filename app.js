@@ -237,6 +237,9 @@
     let groupPriceStores = {}; // storeKey -> false quando desligada (omisso = ligada)
     let priceResultsCache = {}; // query normalizada -> { status, results }
     let priceSelections = {}; // itemId -> { storeKey: productId }
+    const PRICE_CACHE_MAX_AGE = 10 * 60 * 1000;
+    let priceQueue = [];
+    let priceRunning = 0;
     let priceExpanded = null; // 'itemId|storeKey'
     let priceSearchQuery = null; // pesquisa livre ativa (null = comparar a lista)
     const copyListBtn = document.getElementById('copyListBtn');
@@ -1130,6 +1133,7 @@
         checkedToggleBtn.setAttribute('aria-expanded', showChecked ? 'true' : 'false');
         clearCheckedBtn.style.display = showChecked && checked.length > 0 ? '' : 'none';
         checkedItemsEl.style.display = showChecked && checked.length ? '' : 'none';
+        if (priceSearchQuery === null) pruneOrphanPrices();
         renderPriceStrip();
         if (pricesVisible() && priceSearchQuery === null) {
             renderPrices();
@@ -2102,8 +2106,8 @@
     function fetchPrices(query) {
         var key = normalizeSearchText(query);
         var cached = priceResultsCache[key];
-        if (cached && cached.status !== 'error') return cached.promise || Promise.resolve(cached);
-        var entry = { status: 'loading', results: null };
+        if (cached && cached.status !== 'error' && !isPriceEntryStale(cached)) return cached.promise || Promise.resolve(cached);
+        var entry = { status: 'loading', results: null, fetchedAt: Date.now() };
         priceResultsCache[key] = entry;
         var url = getPriceProxyUrl() + '/search?limit=10&stores=' +
             PRICE_STORES.map(function (s) { return s.key; }).join(',') + '&q=' + encodeURIComponent(query);
@@ -2112,6 +2116,7 @@
             return res.json();
         }).then(function (data) {
             entry.status = 'done';
+            entry.fetchedAt = Date.now();
             entry.results = data.results || {};
             return entry;
         }).catch(function () {
@@ -2119,6 +2124,25 @@
             return entry;
         });
         return entry.promise;
+    }
+
+    // Preços com mais de 10 minutos voltam a ser pedidos.
+    function isPriceEntryStale(entry) {
+        return entry.status === 'done' && Date.now() - (entry.fetchedAt || 0) > PRICE_CACHE_MAX_AGE;
+    }
+
+    // Remove da cache os artigos que já não estão na lista.
+    function pruneOrphanPrices() {
+        var names = {};
+        Object.keys(currentItems).forEach(function (id) {
+            names[normalizeSearchText(currentItems[id].name || '')] = true;
+        });
+        Object.keys(priceResultsCache).forEach(function (k) {
+            if (!names[k]) delete priceResultsCache[k];
+        });
+        Object.keys(priceSelections).forEach(function (id) {
+            if (!currentItems[id]) delete priceSelections[id];
+        });
     }
 
     function getPriceEntry(query) {
@@ -2173,10 +2197,11 @@
 
     // Pede os preços de cada artigo (3 de cada vez) e volta a desenhar à medida que chegam.
     function loadListPrices() {
-        var queue = pendingItemsForPrices().map(function (it) { return it.name; }).filter(function (name, i, arr) {
-            return name && arr.indexOf(name) === i && !getPriceEntry(name);
+        priceQueue = pendingItemsForPrices().map(function (it) { return it.name; }).filter(function (name, i, arr) {
+            if (!name || arr.indexOf(name) !== i) return false;
+            var entry = getPriceEntry(name);
+            return !entry || isPriceEntryStale(entry);
         });
-        var running = 0;
         function redraw() {
             renderPriceStrip();
             if (pricesVisible() && priceSearchQuery === null) renderPrices();
@@ -2184,17 +2209,17 @@
         }
         function next() {
             if (!pricesVisible() && !basketVisible()) return;
-            while (running < 3 && queue.length) {
-                running++;
-                fetchPrices(queue.shift()).then(function () {
-                    running--;
+            while (priceRunning < 3 && priceQueue.length) {
+                priceRunning++;
+                fetchPrices(priceQueue.shift()).then(function () {
+                    priceRunning--;
                     redraw();
                     next();
                 });
             }
         }
         next();
-        if (queue.length || running) redraw();
+        if (priceQueue.length || priceRunning) redraw();
     }
 
     function handlePriceSearch() {
@@ -2244,6 +2269,12 @@
             priceSelections[itemId][el.getAttribute('data-store')] = el.getAttribute('data-product');
             priceExpanded = null;
             renderPrices();
+        } else if (action === 'refresh-prices') {
+            pendingItemsForPrices().forEach(function (it) {
+                delete priceResultsCache[normalizeSearchText(it.name || '')];
+            });
+            renderPrices();
+            loadListPrices();
         } else if (action === 'retry') {
             Object.keys(priceResultsCache).forEach(function (k) {
                 if (priceResultsCache[k].status === 'error') delete priceResultsCache[k];
@@ -2378,7 +2409,8 @@
                 '<span class="rank-value">' + value + '</span></div>';
         }).join('') + '</div>';
         var storesLine = '<div class="stores-line"><span>' + c.stores.length + (c.stores.length === 1 ? ' supermercado' : ' supermercados') + ' do grupo</span>' +
-            '<button type="button" class="btn-link" data-action="open-stores">Mudar</button></div>';
+            '<span><button type="button" class="btn-link" data-action="refresh-prices">Atualizar preços</button> ' +
+            '<button type="button" class="btn-link" data-action="open-stores">Mudar</button></span></div>';
         var retry = c.failed ? '<button type="button" class="btn-link" data-action="retry">Tentar outra vez os que falharam</button>' : '';
 
         // Por artigo: linhas (telemóvel) e tabela (computador)
