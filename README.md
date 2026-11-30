@@ -88,6 +88,19 @@ O site do Continente bloqueia pedidos automáticos, por isso o proxy usa o servi
    (nunca em ficheiros nem no GitHub)
 
 Se o login expirar ou for revogado, o Continente aparece como "sem resposta da loja" até repetir o passo 3.
+
+#### Carrinho Continente (só para o dono do proxy)
+
+No modal de preços, **Copiar lista** está disponível para todos (para colar no Claude/ChatGPT com o conector do
+Continente). **Carrinho Continente** só aparece para os utilizadores em `OWNER_UIDS`: mostra o produto do Continente
+escolhido para cada artigo, deixa rever as quantidades e adiciona-os ao carrinho da conta usada no login
+(o mesmo da app e do site). O proxy valida o ID token do Firebase em cada pedido e recusa outros utilizadores.
+O login pede `basket:read basket:write` mas **nunca `order:create`**: a encomenda é sempre finalizada na app ou no site.
+
+1. `npx wrangler secret put OWNER_UIDS` — o UID do dono (Firebase → Authentication → Users → User UID)
+2. `npx wrangler deploy` e repetir `node scripts/continente-login.mjs` (para conceder as permissões do carrinho)
+
+Os artigos enviados ficam marcados em `groups/{id}/items/{itemId}/continenteSentAt` e `continenteSentQty`.
 Isto usa o MCP do Continente de uma forma para a qual não foi pensado (um servidor em vez de um assistente),
 e os termos de uso não são públicos: o Continente pode bloquear este acesso.
 
@@ -124,7 +137,9 @@ e os termos de uso não são públicos: o Continente pode bloquear este acesso.
 │               ├── checked
 │               ├── checkedBy
 │               ├── checkedByName
-│               └── checkedAt
+│               ├── checkedAt
+│               ├── continenteSentAt   (opcional: enviado para o carrinho Continente)
+│               └── continenteSentQty
 │       └── settings/
 │           └── priceStores/
 │               └── {continente|pingodoce|auchan|lidl}: false   (omisso = loja ligada)

@@ -226,6 +226,13 @@
     let priceSelections = {}; // itemId -> { storeKey: productId }
     let priceExpanded = null; // 'itemId|storeKey'
     let priceSearchQuery = null; // pesquisa livre ativa (null = comparar a lista)
+    const copyListBtn = document.getElementById('copyListBtn');
+    const sendToBasketBtn = document.getElementById('sendToBasketBtn');
+    let continenteBasketAccess = null; // { uid, allowed } do utilizador verificado (null = por verificar)
+    let basketMode = false; // revisão do envio para o carrinho Continente
+    let basketDraft = {}; // itemId -> { checked, quantity }
+    let basketSending = false;
+    let basketResult = null; // resposta do último envio
 
     // === Init ===
     populateCategorySelects();
@@ -286,6 +293,7 @@
                 showGroups();
             } else {
                 currentUser = null;
+                continenteBasketAccess = null;
                 showScreen('login');
             }
         });
@@ -520,6 +528,9 @@
             if (btn) toggleGroupStore(btn.getAttribute('data-store'));
         });
         pricesContentEl.addEventListener('click', handlePricesContentClick);
+        pricesContentEl.addEventListener('change', handleBasketDraftChange);
+        copyListBtn.addEventListener('click', handleCopyList);
+        sendToBasketBtn.addEventListener('click', openBasketReview);
 
         // AI events
         aiFabEl.addEventListener('click', function (e) {
@@ -1114,6 +1125,7 @@
             who = shortName(item.addedByName) || 'Alguém';
         }
         var metaText = qtyText ? qtyText + ' · ' + who : who;
+        if (item.continenteSentAt && !isChecked) metaText += ' · no carrinho Continente';
 
         card.innerHTML =
             '<button class="item-main" title="Editar">' + categoryIcon(cat.key) +
@@ -2101,6 +2113,9 @@
     function openPricesModal() {
         priceSearchQuery = null;
         priceExpanded = null;
+        basketMode = false;
+        basketResult = null;
+        checkContinenteBasketAccess();
         priceSearchInputEl.value = '';
         pricesModal.style.display = 'flex';
         renderPricesModal();
@@ -2151,6 +2166,16 @@
         var el = e.target.closest('[data-action]');
         if (!el) return;
         var action = el.getAttribute('data-action');
+        if (action === 'basket-back') {
+            basketMode = false;
+            basketResult = null;
+            renderPricesModal();
+            return;
+        }
+        if (action === 'basket-send') {
+            handleSendToBasket();
+            return;
+        }
         if (action === 'back-to-list') {
             priceSearchQuery = null;
             priceSearchInputEl.value = '';
@@ -2187,6 +2212,10 @@
         }
         if (!enabledPriceStores().length) {
             pricesContentEl.innerHTML = '<div class="empty-state"><div class="emoji">🏪</div><p>Liga pelo menos um supermercado acima.</p></div>';
+            return;
+        }
+        if (basketMode) {
+            pricesContentEl.innerHTML = renderBasketReview();
             return;
         }
         pricesContentEl.innerHTML = priceSearchQuery === null ? renderListComparison() : renderPriceSearch(priceSearchQuery);
@@ -2309,6 +2338,182 @@
                     ? '<a class="price-offer-link" href="' + escapeHtml(o.product.url) + '" target="_blank" rel="noopener">' + row + '</a>'
                     : row;
             }).join('') + '</div></div>';
+    }
+
+    // === Lista para o Continente (copiar para todos; carrinho só para o dono do proxy) ===
+    function handleCopyList() {
+        var items = pendingItemsForPrices();
+        if (!items.length) {
+            showToast('Não há artigos por comprar');
+            return;
+        }
+        var lines = items.map(function (it) {
+            var qty = it.quantity ? it.quantity + (it.unit ? ' ' + it.unit : '') : '';
+            return '- ' + it.name + (qty ? ' (' + qty + ')' : '');
+        });
+        var text = 'Lista de compras' + (currentGroupName ? ' – ' + currentGroupName : '') + ':\n' + lines.join('\n') +
+            '\n\nAdiciona estes artigos ao meu carrinho do Continente.';
+        copyToClipboard(text);
+        showToast('Lista copiada. Cola-a no Claude ou no ChatGPT com o Continente ligado.');
+    }
+
+    // Pergunta ao proxy se o utilizador atual pode enviar para o carrinho (só o dono do login Continente).
+    function checkContinenteBasketAccess() {
+        sendToBasketBtn.style.display = 'none';
+        if (!getPriceProxyUrl() || !currentUser || !currentUser.getIdToken) return;
+        var uid = currentUser.uid;
+        if (continenteBasketAccess && continenteBasketAccess.uid === uid) {
+            sendToBasketBtn.style.display = continenteBasketAccess.allowed ? '' : 'none';
+            return;
+        }
+        currentUser.getIdToken().then(function (idToken) {
+            return fetch(getPriceProxyUrl() + '/continente/status', { headers: { 'Authorization': 'Bearer ' + idToken } });
+        }).then(function (res) {
+            return res.ok ? res.json() : null;
+        }).then(function (data) {
+            var allowed = !!(data && data.owner && data.basket);
+            continenteBasketAccess = { uid: uid, allowed: allowed };
+            // Só mostra se ainda for o mesmo utilizador (pode ter mudado de conta entretanto).
+            sendToBasketBtn.style.display = allowed && currentUser && currentUser.uid === uid ? '' : 'none';
+        }).catch(function () {
+            sendToBasketBtn.style.display = 'none';
+        });
+    }
+
+    // Quantidade sugerida: em unidades contáveis usa a da lista; em peso/volume sugere 1 embalagem.
+    function suggestedBasketQty(item) {
+        var unit = String(item.unit || '').trim();
+        if (/^(k?g|kgs?|gr|gramas?|quilos?|l|lt|lts|litros?|ml|cl|dl)$/i.test(unit)) return 1;
+        return Math.min(99, itemMultiplier(item));
+    }
+
+    function openBasketReview() {
+        basketMode = true;
+        basketResult = null;
+        basketDraft = {};
+        pendingItemsForPrices().forEach(function (it) {
+            basketDraft[it._id] = { checked: !it.continenteSentAt, quantity: suggestedBasketQty(it) };
+        });
+        priceSearchQuery = null;
+        priceSearchInputEl.value = '';
+        renderPricesModal();
+        loadListPrices();
+    }
+
+    function handleBasketDraftChange(e) {
+        var el = e.target;
+        var itemId = el.getAttribute('data-basket-item');
+        if (!itemId || !basketDraft[itemId]) return;
+        if (el.type === 'checkbox') basketDraft[itemId].checked = el.checked;
+        else basketDraft[itemId].quantity = Math.min(99, Math.max(1, parseInt(el.value, 10) || 1));
+        renderPricesModal();
+    }
+
+    function basketSelection() {
+        return pendingItemsForPrices().map(function (item) {
+            var draft = basketDraft[item._id];
+            var offer = selectedOffer(item, 'continente');
+            return draft && draft.checked && offer ? { item: item, offer: offer, quantity: draft.quantity } : null;
+        }).filter(Boolean);
+    }
+
+    function renderBasketReview() {
+        var back = '<button type="button" class="btn-link price-back" data-action="basket-back">← Voltar à comparação</button>';
+        if (basketResult) return back + renderBasketResult();
+        var items = pendingItemsForPrices();
+        if (!items.length) return back + '<div class="price-missing">Não há artigos por comprar.</div>';
+        var loading = 0;
+        var rows = items.map(function (item) {
+            var entry = getPriceEntry(item.name);
+            var draft = basketDraft[item._id] || { checked: false, quantity: 1 };
+            var qtyText = item.quantity ? item.quantity + (item.unit ? ' ' + item.unit : '') : '';
+            var head = '<div class="price-item-head"><span class="price-item-name">' + escapeHtml(item.name) + '</span>' +
+                (qtyText ? '<span class="price-item-qty">' + escapeHtml(qtyText) + '</span>' : '') +
+                (item.continenteSentAt ? '<span class="basket-sent-tag">já no carrinho</span>' : '') + '</div>';
+            if (!entry || entry.status === 'loading') {
+                loading++;
+                return '<div class="price-item">' + head + '<div class="price-loading">A procurar no Continente…</div></div>';
+            }
+            var offer = selectedOffer(item, 'continente');
+            if (!offer) return '<div class="price-item basket-row is-missing">' + head + '<div class="price-missing">Sem produto no Continente — fica de fora.</div></div>';
+            return '<div class="price-item basket-row' + (draft.checked ? '' : ' is-off') + '">' + head +
+                '<div class="basket-line">' +
+                '<input type="checkbox" class="basket-check" data-basket-item="' + item._id + '"' + (draft.checked ? ' checked' : '') + ' aria-label="Enviar ' + escapeHtml(item.name) + '">' +
+                '<span class="offer-info"><span class="offer-name">' + escapeHtml(offer.name) + '</span>' +
+                '<span class="offer-details">' + formatCents(offer.priceCents) + ' cada</span></span>' +
+                '<input type="number" class="input-field basket-qty" min="1" max="99" value="' + draft.quantity + '" data-basket-item="' + item._id + '"' + (draft.checked ? '' : ' disabled') + ' aria-label="Quantidade">' +
+                '</div></div>';
+        }).join('');
+        var selection = basketSelection();
+        var totalCents = selection.reduce(function (sum, s) { return sum + s.offer.priceCents * s.quantity; }, 0);
+        var footer = '<div class="basket-footer">' +
+            '<div class="basket-total"><span>' + selection.length + ' artigo' + (selection.length === 1 ? '' : 's') + '</span><strong>≈ ' + formatCents(totalCents) + '</strong></div>' +
+            '<button type="button" class="btn btn-primary btn-full" data-action="basket-send"' + (selection.length && !loading && !basketSending ? '' : ' disabled') + '>' +
+            (basketSending ? 'A enviar…' : 'Adicionar ao carrinho Continente') + '</button>' +
+            '<p class="info-note">Revê as quantidades: são embalagens do Continente (ex.: 6 L de leite num pack de 6 = 1). ' +
+            'Cada envio soma ao carrinho. A encomenda finalizas tu na app ou no site do Continente.</p>' +
+            '</div>';
+        return back + (loading ? '<p class="info-note">A procurar produtos no Continente… (' + (items.length - loading) + '/' + items.length + ')</p>' : '') +
+            '<div class="price-items">' + rows + '</div>' + footer;
+    }
+
+    function renderBasketResult() {
+        var r = basketResult;
+        if (r.error) {
+            return '<div class="price-missing">Não foi possível enviar: ' + escapeHtml(r.error) + '</div>';
+        }
+        var okCount = r.lines.filter(function (l) { return l.ok; }).length;
+        var html = '<div class="basket-result-summary' + (okCount === r.lines.length ? '' : ' partial') + '">' +
+            okCount + ' de ' + r.lines.length + ' artigos adicionados ao carrinho Continente.</div>';
+        html += '<div class="price-items"><div class="price-item">' + r.lines.map(function (l) {
+            return '<div class="basket-result-line' + (l.ok ? '' : ' failed') + '"><span>' + (l.ok ? '✓ ' : '✕ ') +
+                escapeHtml(l.name) + ' ×' + l.quantity + '</span>' +
+                (l.ok ? '' : '<span class="offer-details">' + escapeHtml(l.summary || 'falhou') + '</span>') + '</div>';
+        }).join('') + '</div></div>';
+        if (r.basket && typeof r.basket.totalCents === 'number') {
+            html += '<p class="info-note">Total do carrinho agora: <strong>' + formatCents(r.basket.totalCents) + '</strong>' +
+                (r.basket.minOrderCents && r.basket.totalCents < r.basket.minOrderCents ? ' (mínimo de encomenda: ' + formatCents(r.basket.minOrderCents) + ')' : '') + '</p>';
+        }
+        html += '<p class="info-note">Abre a app ou o site do Continente para rever o carrinho e finalizar a encomenda.</p>';
+        return html;
+    }
+
+    function handleSendToBasket() {
+        var selection = basketSelection();
+        if (!selection.length || basketSending) return;
+        basketSending = true;
+        renderPricesModal();
+        currentUser.getIdToken().then(function (idToken) {
+            return fetch(getPriceProxyUrl() + '/continente/basket', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + idToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: selection.map(function (s) { return { sku: s.offer.id, quantity: s.quantity }; }) })
+            });
+        }).then(function (res) {
+            return res.json().then(function (data) {
+                if (!res.ok) throw new Error(data && data.error ? data.error : 'HTTP ' + res.status);
+                return data;
+            });
+        }).then(function (data) {
+            var bySku = {};
+            (data.results || []).forEach(function (r) { bySku[r.sku] = r; });
+            var updates = {};
+            var lines = selection.map(function (s) {
+                var r = bySku[s.offer.id] || { ok: false, summary: 'sem resposta' };
+                if (r.ok) {
+                    updates[s.item._id + '/continenteSentAt'] = firebase.database.ServerValue.TIMESTAMP;
+                    updates[s.item._id + '/continenteSentQty'] = s.quantity;
+                }
+                return { name: s.offer.name, quantity: s.quantity, ok: r.ok, summary: r.summary };
+            });
+            basketResult = { lines: lines, basket: data.basket || null };
+            if (Object.keys(updates).length) db.ref('groups/' + currentGroupId + '/items').update(updates);
+        }).catch(function (err) {
+            basketResult = { error: err.message || String(err) };
+        }).then(function () {
+            basketSending = false;
+            if (pricesModal.style.display !== 'none') renderPricesModal();
+        });
     }
 
     // === Group Info Modal ===

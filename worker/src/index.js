@@ -253,7 +253,8 @@ async function mcpRequest(token, sessionId, message) {
     }
 }
 
-async function searchContinenteMcp(query, env) {
+// Abre uma sessão MCP com o token do dono e devolve uma função para chamar ferramentas.
+async function openContinenteSession(env) {
     var token = await getContinenteToken(env);
     var init = await mcpRequest(token, null, {
         jsonrpc: '2.0', id: 1, method: 'initialize',
@@ -261,17 +262,27 @@ async function searchContinenteMcp(query, env) {
     });
     var sid = init.sessionId;
     await mcpRequest(token, sid, { jsonrpc: '2.0', method: 'notifications/initialized' });
-    var call = await mcpRequest(token, sid, {
-        jsonrpc: '2.0', id: 2, method: 'tools/call',
-        params: { name: 'search_product', arguments: { query: query, limit: 20 } }
-    });
-    var result = call.data && call.data.result;
-    if (!result) return [];
-    var payload = result.structuredContent;
-    if (!payload && result.content && result.content[0] && result.content[0].text) {
-        try { payload = JSON.parse(result.content[0].text); } catch (e) { payload = null; }
-    }
-    if (result.isError || !payload) throw new Error('MCP: ' + ((result.content && result.content[0] && result.content[0].text) || 'resposta inválida').slice(0, 120));
+    var nextId = 2;
+    return async function callTool(name, args) {
+        var call = await mcpRequest(token, sid, {
+            jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { name: name, arguments: args }
+        });
+        var result = call.data && call.data.result;
+        if (!result) throw new Error('MCP sem resultado');
+        var payload = result.structuredContent;
+        if (!payload && result.content && result.content[0] && result.content[0].text) {
+            try { payload = JSON.parse(result.content[0].text); } catch (e) { payload = null; }
+        }
+        if (result.isError || !payload) {
+            throw new Error('MCP: ' + ((result.content && result.content[0] && result.content[0].text) || 'resposta inválida').slice(0, 160));
+        }
+        return payload;
+    };
+}
+
+async function searchContinenteMcp(query, env) {
+    var callTool = await openContinenteSession(env);
+    var payload = await callTool('search_product', { query: query, limit: 20 });
     if (payload.status === 'failed' || payload.status === 'needs_user_action') throw new Error('MCP: ' + (payload.summary || payload.status));
     return dedupe((payload.results || []).filter(function (p) { return p.available !== false; }).map(function (p) {
         return {
@@ -286,6 +297,91 @@ async function searchContinenteMcp(query, env) {
             url: 'https://www.continente.pt/pesquisa/?q=' + encodeURIComponent(p.name || query)
         };
     }));
+}
+
+// === Carrinho Continente (só para o dono do proxy) ===
+const FIREBASE_PROJECT_ID = 'boraali-87a41';
+const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const MAX_BASKET_ITEMS = 40;
+var firebaseKeys = null; // { keys, expiresAt }
+
+function b64urlToBytes(str) {
+    var b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+}
+
+function b64urlToJson(str) {
+    return JSON.parse(new TextDecoder().decode(b64urlToBytes(str)));
+}
+
+async function getFirebaseKeys() {
+    if (firebaseKeys && firebaseKeys.expiresAt > Date.now()) return firebaseKeys.keys;
+    var res = await fetch(FIREBASE_JWKS_URL);
+    if (!res.ok) throw new Error('chaves Firebase indisponíveis');
+    var body = await res.json();
+    var maxAge = parseInt(firstMatch(/max-age=(\d+)/, res.headers.get('cache-control') || ''), 10) || 3600;
+    firebaseKeys = { keys: body.keys || [], expiresAt: Date.now() + maxAge * 1000 };
+    return firebaseKeys.keys;
+}
+
+// Valida um ID token do Firebase Auth (RS256) e devolve o uid.
+export async function verifyFirebaseIdToken(idToken) {
+    var parts = String(idToken || '').split('.');
+    if (parts.length !== 3) throw new Error('token inválido');
+    var header = b64urlToJson(parts[0]);
+    var payload = b64urlToJson(parts[1]);
+    if (header.alg !== 'RS256' || !header.kid) throw new Error('token inválido');
+    var jwk = (await getFirebaseKeys()).filter(function (k) { return k.kid === header.kid; })[0];
+    if (!jwk) throw new Error('token inválido');
+    var key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    var ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(parts[2]),
+        new TextEncoder().encode(parts[0] + '.' + parts[1]));
+    var now = Math.floor(Date.now() / 1000);
+    if (!ok ||
+        payload.aud !== FIREBASE_PROJECT_ID ||
+        payload.iss !== 'https://securetoken.google.com/' + FIREBASE_PROJECT_ID ||
+        !(payload.exp > now) || payload.iat > now + 300 ||
+        !payload.sub) {
+        throw new Error('token inválido');
+    }
+    return payload.sub;
+}
+
+async function getRequestUid(request) {
+    var auth = request.headers.get('Authorization') || '';
+    if (auth.indexOf('Bearer ') !== 0) return null;
+    try { return await verifyFirebaseIdToken(auth.slice(7)); } catch (e) { return null; }
+}
+
+function isOwner(uid, env) {
+    if (!uid) return false;
+    return String((env && env.OWNER_UIDS) || '').split(',').map(function (s) { return s.trim(); }).indexOf(uid) !== -1;
+}
+
+// Adiciona produtos ao carrinho Continente do dono, um a um (add_to_basket não é idempotente: sem novas tentativas).
+async function addToContinenteBasket(items, env) {
+    var callTool = await openContinenteSession(env);
+    var results = [];
+    for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        try {
+            var r = await callTool('add_to_basket', { productId: it.sku, quantity: it.quantity });
+            results.push({ sku: it.sku, ok: r.status === 'success' || r.success === true, status: r.status || null, summary: r.summary || '' });
+        } catch (err) {
+            results.push({ sku: it.sku, ok: false, status: 'error', summary: String((err && err.message) || err) });
+        }
+    }
+    var basket = null;
+    try {
+        var b = await callTool('view_basket', {});
+        var t = b.totals || {};
+        basket = { totalItems: t.totalItems, totalCents: toCents(t.totalEur), minOrderCents: toCents(t.minOrderEur) };
+    } catch (e) { /* o carrinho foi alterado mesmo que a leitura final falhe */ }
+    return { results: results, basket: basket };
 }
 
 // === Pesquisa ===
@@ -358,7 +454,8 @@ function corsHeaders(request, env) {
     var headers = { 'Vary': 'Origin' };
     if (ok) {
         headers['Access-Control-Allow-Origin'] = origin;
-        headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+        headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+        headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
         headers['Access-Control-Max-Age'] = '86400';
     }
     return headers;
@@ -375,9 +472,36 @@ export default {
     async fetch(request, env, ctx) {
         var cors = corsHeaders(request, env);
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+        var url = new URL(request.url);
+
+        if (url.pathname === '/continente/status' && request.method === 'GET') {
+            var statusUid = await getRequestUid(request);
+            var owner = isOwner(statusUid, env);
+            var configured = false;
+            var basketScope = false;
+            if (owner && env.CONTINENTE_KV) {
+                var auth = await env.CONTINENTE_KV.get(CONTINENTE_KV_KEY, 'json');
+                configured = !!(auth && auth.refresh_token);
+                basketScope = configured && String(auth.scope || '').split(' ').indexOf('basket:write') !== -1;
+            }
+            return json({ owner: owner, configured: configured, basket: basketScope }, 200, Object.assign({ 'Cache-Control': 'no-store' }, cors));
+        }
+        if (url.pathname === '/continente/basket' && request.method === 'POST') {
+            if (!isOwner(await getRequestUid(request), env)) return json({ error: 'sem permissão' }, 403, cors);
+            var body = await request.json().catch(function () { return null; });
+            var items = (body && Array.isArray(body.items) ? body.items : []).map(function (it) {
+                return { sku: String((it && it.sku) || '').replace(/[^0-9A-Za-z_-]/g, '').slice(0, 30), quantity: Math.min(99, Math.max(1, parseInt(it && it.quantity, 10) || 1)) };
+            }).filter(function (it) { return it.sku; });
+            if (!items.length) return json({ error: 'sem artigos' }, 400, cors);
+            if (items.length > MAX_BASKET_ITEMS) return json({ error: 'demasiados artigos' }, 400, cors);
+            try {
+                return json(await addToContinenteBasket(items, env), 200, Object.assign({ 'Cache-Control': 'no-store' }, cors));
+            } catch (err) {
+                return json({ error: String((err && err.message) || err) }, 502, cors);
+            }
+        }
         if (request.method !== 'GET') return json({ error: 'method' }, 405, cors);
 
-        var url = new URL(request.url);
         if (url.pathname === '/stores') {
             return json(Object.keys(STORES).map(function (k) { return { key: k, label: STORES[k].label }; }), 200, cors);
         }

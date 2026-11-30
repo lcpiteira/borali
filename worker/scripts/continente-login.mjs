@@ -5,7 +5,8 @@
 //
 // 1. Regista (uma vez) um cliente OAuth "BoraAli" com endereço de regresso em localhost.
 // 2. Abre o browser na página de login do Continente: entras TU com a tua conta.
-// 3. Recebe o código em http://localhost:8765/callback e troca-o por tokens (só catalog:read).
+// 3. Recebe o código em http://localhost:8765/callback e troca-o por tokens
+//    (catalog:read para preços; basket:read/basket:write para o carrinho do dono; nunca order:create).
 // 4. Guarda { client_id, refresh_token } no KV do Worker (binding CONTINENTE_KV) com o wrangler.
 //
 // Os tokens nunca são mostrados no ecrã. O ficheiro temporário é apagado no fim.
@@ -20,7 +21,7 @@ const ISSUER = 'https://mcp.continente.pt';
 const RESOURCE = 'https://mcp.continente.pt/mcp';
 const PORT = 8765;
 const REDIRECT_URI = `http://localhost:${PORT}/callback`;
-const SCOPE = 'catalog:read';
+const SCOPE = 'catalog:read basket:read basket:write';
 const KV_BINDING = 'CONTINENTE_KV';
 const KV_KEY = 'continente_auth';
 
