@@ -10,6 +10,7 @@ Lista de compras cooperativa para férias — organiza as compras em grupo!
 - ✅ **Marcar como comprado** — Todos veem em tempo real
 - 👑 **Admin do grupo** — Pode eliminar o grupo e gerir membros
 - 💰 **Comparar preços** — Estima o custo da lista no Continente, Pingo Doce, Auchan e Lidl (cada grupo escolhe as lojas)
+- 📤 **Enviar lista** — Copia a lista para um assistente de IA, partilha-a por mensagem ou (para o dono do proxy) põe-na no carrinho Continente
 - 📱 **PWA** — Funciona como app no telemóvel
 
 ## Setup
@@ -72,7 +73,7 @@ grátis da Cloudflare Workers (100 mil pedidos por dia, sem cartão).
 2. Na pasta `worker/`: `npx wrangler login` e depois `npx wrangler deploy`
 3. Copia o URL que aparece (ex: `https://borali-precos.<conta>.workers.dev`) para `PRICE_PROXY_URL` no `app.js`
 
-Sem o URL configurado, o botão "💰 Preços" mostra que o comparador ainda não está ligado.
+Sem o URL configurado, a faixa "Comparar preços" da lista não aparece e a vista de preços mostra que o comparador ainda não está ligado.
 O proxy só responde a pedidos de `ALLOWED_ORIGINS` (em `worker/wrangler.toml`) e guarda os resultados
 em cache durante 6 horas. Se um site mudar e o parser de uma loja deixar de funcionar, as outras continuam.
 
@@ -91,8 +92,9 @@ Se o login expirar ou for revogado, o Continente aparece como "sem resposta da l
 
 #### Carrinho Continente (só para o dono do proxy)
 
-No modal de preços, **Copiar lista** está disponível para todos (para colar no Claude/ChatGPT com o conector do
-Continente). **Carrinho Continente** só aparece para os utilizadores em `OWNER_UIDS`: mostra o produto do Continente
+No botão **Enviar lista** (na lista de compras e na vista de preços), **Copiar lista** está disponível para todos (para
+colar no Claude/ChatGPT com o conector do Continente) e **Partilhar por mensagem** envia a lista simples.
+**Carrinho Continente** só aparece para os utilizadores em `OWNER_UIDS`: mostra o produto do Continente
 escolhido para cada artigo, deixa rever as quantidades e adiciona-os ao carrinho da conta usada no login
 (o mesmo da app e do site). O proxy valida o ID token do Firebase em cada pedido e recusa outros utilizadores.
 O login pede `basket:read basket:write` mas **nunca `order:create`**: a encomenda é sempre finalizada na app ou no site.

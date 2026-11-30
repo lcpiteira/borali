@@ -145,12 +145,20 @@
                 <div class="view-head">
                     <div class="list-title-row">
                         <h1 class="page-title">Lista de compras</h1>
-                        <button class="pill-btn btn-prices" id="openPricesBtn">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 011-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg>
-                            Preços
+                        <button class="pill-btn" id="openSendListBtn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>
+                            Enviar lista
                         </button>
                     </div>
                     <div class="list-progress" id="listProgress"></div>
+                    <button class="price-strip" id="openPricesBtn" style="display:none;">
+                        <span class="price-strip-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 011-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg></span>
+                        <span class="price-strip-text">
+                            <span class="price-strip-title" id="priceStripTitle">Comparar preços</span>
+                            <span class="price-strip-sub" id="priceStripSub">Vê onde a lista fica mais barata</span>
+                        </span>
+                        <svg class="price-strip-go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>
                 </div>
                 <div id="runBar"></div>
                 <div class="chip-row" id="listChips"></div>
@@ -176,6 +184,26 @@
                         </button>
                     </label>
                 </div>
+            </div>
+
+            <!-- Preços -->
+            <div class="view view-prices" id="viewPrices" style="display:none;">
+                <div class="view-head prices-head">
+                    <button class="btn-link desk-only" id="pricesBackLink" data-goto="list">← Lista de compras</button>
+                    <div class="prices-title-row">
+                        <div class="prices-title-text">
+                            <h1 class="page-title">Preços</h1>
+                            <p class="prices-sub" id="pricesSub"></p>
+                        </div>
+                        <button class="icon-btn" id="priceSearchToggle" aria-label="Procurar um produto" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+                        <div class="price-search-row" id="priceSearchRow">
+                            <input type="text" id="priceSearchInput" class="input-field" placeholder="Procurar um produto" aria-label="Procurar um produto">
+                            <button class="add-submit" id="priceSearchBtn" aria-label="Procurar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+                        </div>
+                        <button class="btn btn-dark desk-only" id="pricesSendBtn">Enviar lista</button>
+                    </div>
+                </div>
+                <div class="prices-content" id="pricesContent"></div>
             </div>
 
             <!-- Despesas -->
@@ -409,35 +437,65 @@
             </div>
         </div>
 
-        <!-- Price Compare Modal -->
-        <div class="modal-overlay" id="pricesModal" style="display: none;">
-            <div class="modal modal-prices" role="dialog">
+        <!-- Enviar lista -->
+        <div class="modal-overlay" id="sendListModal" style="display: none;">
+            <div class="modal" role="dialog" aria-labelledby="sendListTitle">
                 <div class="modal-header">
                     <div>
-                        <h2>Comparar preços</h2>
-                        <p class="modal-sub">Estimativa do total da lista em cada supermercado.</p>
+                        <h2 id="sendListTitle">Enviar lista</h2>
+                        <p class="modal-sub" id="sendListSub">Escolhe como a queres levar.</p>
                     </div>
-                    <button class="btn-close" id="closePricesModal" aria-label="Fechar">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    <button class="btn-close" data-close aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+                <div class="modal-body send-options">
+                    <div class="send-card">
+                        <div class="send-option-head">
+                            <span class="send-icon dark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></span>
+                            <span class="send-option-text"><strong>Para um assistente de IA</strong><span>Cola no ChatGPT ou no Claude com o Continente ligado</span></span>
+                        </div>
+                        <div class="send-preview" id="sendPreview"></div>
+                        <button class="btn btn-dark btn-full" id="copyListBtn">Copiar lista</button>
+                    </div>
+                    <button class="send-option" id="shareListBtn">
+                        <span class="send-icon teal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span>
+                        <span class="send-option-text"><strong>Partilhar por mensagem</strong><span>WhatsApp, SMS ou notas, como lista simples</span></span>
+                        <svg class="send-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>
+                    <button class="send-option" id="sendToBasketBtn" style="display:none;">
+                        <span class="send-icon red"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>
+                        <span class="send-option-text"><strong>Carrinho Continente <span class="soft-badge">só tu</span></strong><span>Revês os produtos e vão direto para o teu carrinho</span></span>
+                        <svg class="send-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     </button>
                 </div>
+            </div>
+        </div>
+
+        <!-- Carrinho Continente -->
+        <div class="modal-overlay" id="basketModal" style="display: none;">
+            <div class="modal modal-full" role="dialog" aria-labelledby="basketTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="basketTitle">Carrinho Continente</h2>
+                        <p class="modal-sub">Confirma os produtos e as embalagens. A encomenda finalizas depois no Continente.</p>
+                    </div>
+                    <button class="btn-close" data-close aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+                <div class="modal-body basket-body" id="basketContent"></div>
+            </div>
+        </div>
+
+        <!-- Supermercados do grupo -->
+        <div class="modal-overlay" id="storesModal" style="display: none;">
+            <div class="modal" role="dialog" aria-labelledby="storesTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="storesTitle">Supermercados do grupo</h2>
+                        <p class="modal-sub">Escolham onde costumam ir. Fica guardado para todo o grupo.</p>
+                    </div>
+                    <button class="btn-close" data-close aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
                 <div class="modal-body">
-                    <div class="info-section">
-                        <h3>Supermercados do grupo</h3>
-                        <div class="store-chips" id="storeChips"></div>
-                        <p class="info-note">Escolham onde costumam ir. Fica guardado para todo o grupo.</p>
-                    </div>
-                    <div class="info-section price-actions">
-                        <button class="btn btn-outline" id="copyListBtn">Copiar lista</button>
-                        <button class="btn btn-primary" id="sendToBasketBtn" style="display:none;">Carrinho Continente</button>
-                    </div>
-                    <div class="info-section price-search-row">
-                        <input type="text" id="priceSearchInput" class="input-field" placeholder="Pesquisar um produto (ex: azeite)" aria-label="Pesquisar produto">
-                        <button class="add-submit" id="priceSearchBtn" aria-label="Pesquisar">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-                        </button>
-                    </div>
-                    <div class="prices-content" id="pricesContent"></div>
+                    <div class="store-chips" id="storeChips"></div>
                 </div>
             </div>
         </div>

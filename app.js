@@ -45,6 +45,7 @@
         congelados: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',
         outros: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
     };
+    const ICON_CHECK_SMALL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
     const ICON_CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 
     // Palavras (sem acentos) para adivinhar a categoria de um artigo novo. A ordem conta.
@@ -214,13 +215,25 @@
     const aiSendBtn = document.getElementById('aiSendBtn');
 
     // === Price Compare DOM ===
-    const openPricesBtn = document.getElementById('openPricesBtn');
-    const pricesModal = document.getElementById('pricesModal');
-    const closePricesModalBtn = document.getElementById('closePricesModal');
+    const openPricesBtn = document.getElementById('openPricesBtn'); // faixa "Mais barato no …" na lista
+    const priceStripTitleEl = document.getElementById('priceStripTitle');
+    const priceStripSubEl = document.getElementById('priceStripSub');
+    const viewPricesEl = document.getElementById('viewPrices');
+    const pricesSubEl = document.getElementById('pricesSub');
+    const priceSearchToggleBtn = document.getElementById('priceSearchToggle');
+    const priceSearchRowEl = document.getElementById('priceSearchRow');
+    const storesModal = document.getElementById('storesModal');
     const storeChipsEl = document.getElementById('storeChips');
     const priceSearchInputEl = document.getElementById('priceSearchInput');
     const priceSearchBtn = document.getElementById('priceSearchBtn');
     const pricesContentEl = document.getElementById('pricesContent');
+    const sendListModal = document.getElementById('sendListModal');
+    const sendListSubEl = document.getElementById('sendListSub');
+    const sendPreviewEl = document.getElementById('sendPreview');
+    const shareListBtn = document.getElementById('shareListBtn');
+    const basketModal = document.getElementById('basketModal');
+    const basketContentEl = document.getElementById('basketContent');
+    let priceExpandedItem = null; // artigo aberto na lista de preços (telemóvel)
     let groupPriceStores = {}; // storeKey -> false quando desligada (omisso = ligada)
     let priceResultsCache = {}; // query normalizada -> { status, results }
     let priceSelections = {}; // itemId -> { storeKey: productId }
@@ -229,7 +242,6 @@
     const copyListBtn = document.getElementById('copyListBtn');
     const sendToBasketBtn = document.getElementById('sendToBasketBtn');
     let continenteBasketAccess = null; // { uid, allowed } do utilizador verificado (null = por verificar)
-    let basketMode = false; // revisão do envio para o carrinho Continente
     let basketDraft = {}; // itemId -> { checked, quantity }
     let basketSending = false;
     let basketResult = null; // resposta do último envio
@@ -393,6 +405,10 @@
             if (e.key === 'Enter') handleJoinGroup();
         });
         backToGroupsBtn.addEventListener('click', function () {
+            if (activeView === 'prices') {
+                setView('list');
+                return;
+            }
             if (activeView !== 'home') {
                 setView('home');
                 return;
@@ -474,11 +490,10 @@
             else if (expenseModal.style.display !== 'none') closeExpenseModal();
             else if (settleModal.style.display !== 'none') closeSettleModal();
             else if (transferAdminModal.style.display !== 'none') closeTransferAdminModal();
-            else if (pricesModal.style.display !== 'none') closePricesModal();
             else if (groupInfoModal.style.display !== 'none') hideGroupInfo();
             else if (aiDrawerEl.style.display !== 'none') closeAiDrawer();
             else {
-                [createGroupModal, joinGroupModal, accountModal].forEach(function (m) {
+                [createGroupModal, joinGroupModal, accountModal, sendListModal, basketModal, storesModal].forEach(function (m) {
                     if (m.style.display !== 'none') closeSheet(m);
                 });
             }
@@ -514,10 +529,13 @@
         confirmSettleBtn.addEventListener('click', handleConfirmSettle);
 
         // Price compare events
-        openPricesBtn.addEventListener('click', openPricesModal);
-        closePricesModalBtn.addEventListener('click', closePricesModal);
-        pricesModal.addEventListener('click', function (e) {
-            if (e.target === pricesModal) closePricesModal();
+        openPricesBtn.addEventListener('click', openPricesView);
+        priceSearchToggleBtn.addEventListener('click', function () {
+            var open = !priceSearchRowEl.classList.contains('open');
+            priceSearchRowEl.classList.toggle('open', open);
+            priceSearchToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open) priceSearchInputEl.focus();
+            else if (priceSearchQuery !== null) closePriceSearch();
         });
         priceSearchBtn.addEventListener('click', handlePriceSearch);
         priceSearchInputEl.addEventListener('keypress', function (e) {
@@ -528,9 +546,20 @@
             if (btn) toggleGroupStore(btn.getAttribute('data-store'));
         });
         pricesContentEl.addEventListener('click', handlePricesContentClick);
-        pricesContentEl.addEventListener('change', handleBasketDraftChange);
+
+        // Enviar lista / carrinho Continente
+        document.getElementById('openSendListBtn').addEventListener('click', openSendList);
+        document.getElementById('pricesSendBtn').addEventListener('click', openSendList);
         copyListBtn.addEventListener('click', handleCopyList);
+        shareListBtn.addEventListener('click', handleShareList);
         sendToBasketBtn.addEventListener('click', openBasketReview);
+        basketContentEl.addEventListener('click', handleBasketClick);
+        basketContentEl.addEventListener('change', handleBasketDraftChange);
+        [sendListModal, basketModal, storesModal].forEach(function (modal) {
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal || e.target.closest('[data-close]')) closeSheet(modal);
+            });
+        });
 
         // AI events
         aiFabEl.addEventListener('click', function (e) {
@@ -909,6 +938,7 @@
         groupPriceStores = {};
         priceResultsCache = {};
         priceSelections = {};
+        priceExpandedItem = null;
         listFilter = 'all';
         showChecked = false;
         groupTitleEl.textContent = groupData.name;
@@ -947,7 +977,9 @@
         });
         attachListener(db.ref('groups/' + gid + '/settings/priceStores'), function (snap) {
             groupPriceStores = snap.val() || {};
-            if (pricesModal.style.display !== 'none') renderPricesModal();
+            renderStoreChips();
+            renderPriceStrip();
+            if (activeView === 'prices') renderPrices();
         });
     }
 
@@ -960,16 +992,18 @@
     }
 
     function setView(view) {
-        if (view !== 'home' && view !== 'list' && view !== 'expenses') return;
+        if (['home', 'list', 'expenses', 'prices'].indexOf(view) === -1) return;
         activeView = view;
+        var tabView = view === 'prices' ? 'list' : view;
         document.querySelectorAll('.view-tab').forEach(function (tab) {
-            var on = tab.getAttribute('data-goto') === view;
+            var on = tab.getAttribute('data-goto') === tabView;
             tab.classList.toggle('active', on);
             if (on) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
         });
         viewHomeEl.style.display = view === 'home' ? '' : 'none';
         viewListEl.style.display = view === 'list' ? '' : 'none';
         viewExpensesEl.style.display = view === 'expenses' ? '' : 'none';
+        viewPricesEl.style.display = view === 'prices' ? '' : 'none';
         topBarTitleEl.textContent = view === 'home' ? '' : (currentGroupName || '');
         if (view !== 'list') closeAiDrawer();
         window.scrollTo(0, 0);
@@ -1096,6 +1130,12 @@
         checkedToggleBtn.setAttribute('aria-expanded', showChecked ? 'true' : 'false');
         clearCheckedBtn.style.display = showChecked && checked.length > 0 ? '' : 'none';
         checkedItemsEl.style.display = showChecked && checked.length ? '' : 'none';
+        renderPriceStrip();
+        if (pricesVisible() && priceSearchQuery === null) {
+            renderPrices();
+            loadListPrices();
+        }
+
         checkedItemsEl.innerHTML = '';
         if (showChecked) {
             checked.forEach(function (item) {
@@ -2110,21 +2150,25 @@
         return Math.max(1, parseInt(item.quantity, 10) || 1);
     }
 
-    function openPricesModal() {
+    // Vista "Preços" (substitui a antiga folha do comparador)
+    function openPricesView() {
         priceSearchQuery = null;
         priceExpanded = null;
-        basketMode = false;
-        basketResult = null;
-        checkContinenteBasketAccess();
+        priceExpandedItem = null;
         priceSearchInputEl.value = '';
-        pricesModal.style.display = 'flex';
-        renderPricesModal();
-        if (!getPriceProxyUrl()) return;
-        loadListPrices();
+        priceSearchRowEl.classList.remove('open');
+        priceSearchToggleBtn.setAttribute('aria-expanded', 'false');
+        setView('prices');
+        renderPrices();
+        if (getPriceProxyUrl()) loadListPrices();
     }
 
-    function closePricesModal() {
-        pricesModal.style.display = 'none';
+    function pricesVisible() {
+        return activeView === 'prices' && listScreen.style.display !== 'none';
+    }
+
+    function basketVisible() {
+        return basketModal.style.display !== 'none';
     }
 
     // Pede os preços de cada artigo (3 de cada vez) e volta a desenhar à medida que chegam.
@@ -2133,19 +2177,24 @@
             return name && arr.indexOf(name) === i && !getPriceEntry(name);
         });
         var running = 0;
+        function redraw() {
+            renderPriceStrip();
+            if (pricesVisible() && priceSearchQuery === null) renderPrices();
+            if (basketVisible()) renderBasket();
+        }
         function next() {
-            if (pricesModal.style.display === 'none') return;
+            if (!pricesVisible() && !basketVisible()) return;
             while (running < 3 && queue.length) {
                 running++;
                 fetchPrices(queue.shift()).then(function () {
                     running--;
-                    if (pricesModal.style.display !== 'none' && priceSearchQuery === null) renderPricesModal();
+                    redraw();
                     next();
                 });
             }
         }
         next();
-        if (queue.length || running) renderPricesModal();
+        if (queue.length || running) redraw();
     }
 
     function handlePriceSearch() {
@@ -2156,41 +2205,45 @@
         }
         if (!getPriceProxyUrl()) return;
         priceSearchQuery = q;
-        renderPricesModal();
+        renderPrices();
         fetchPrices(q).then(function () {
-            if (priceSearchQuery === q) renderPricesModal();
+            if (priceSearchQuery === q) renderPrices();
         });
+    }
+
+    function closePriceSearch() {
+        priceSearchQuery = null;
+        priceSearchInputEl.value = '';
+        priceSearchRowEl.classList.remove('open');
+        priceSearchToggleBtn.setAttribute('aria-expanded', 'false');
+        renderPrices();
+        loadListPrices();
     }
 
     function handlePricesContentClick(e) {
         var el = e.target.closest('[data-action]');
         if (!el) return;
         var action = el.getAttribute('data-action');
-        if (action === 'basket-back') {
-            basketMode = false;
-            basketResult = null;
-            renderPricesModal();
-            return;
-        }
-        if (action === 'basket-send') {
-            handleSendToBasket();
-            return;
-        }
         if (action === 'back-to-list') {
-            priceSearchQuery = null;
-            priceSearchInputEl.value = '';
-            renderPricesModal();
-            loadListPrices();
+            closePriceSearch();
+        } else if (action === 'open-stores') {
+            renderStoreChips();
+            openSheet(storesModal);
+        } else if (action === 'toggle-item') {
+            var id = el.getAttribute('data-item');
+            priceExpandedItem = priceExpandedItem === id ? null : id;
+            priceExpanded = null;
+            renderPrices();
         } else if (action === 'toggle-offers') {
             var key = el.getAttribute('data-item') + '|' + el.getAttribute('data-store');
             priceExpanded = priceExpanded === key ? null : key;
-            renderPricesModal();
+            renderPrices();
         } else if (action === 'choose-offer') {
             var itemId = el.getAttribute('data-item');
             if (!priceSelections[itemId]) priceSelections[itemId] = {};
             priceSelections[itemId][el.getAttribute('data-store')] = el.getAttribute('data-product');
             priceExpanded = null;
-            renderPricesModal();
+            renderPrices();
         } else if (action === 'retry') {
             Object.keys(priceResultsCache).forEach(function (k) {
                 if (priceResultsCache[k].status === 'error') delete priceResultsCache[k];
@@ -2199,26 +2252,30 @@
         }
     }
 
-    function renderPricesModal() {
+    function renderStoreChips() {
         storeChipsEl.innerHTML = PRICE_STORES.map(function (s) {
             var on = isStoreEnabled(s.key);
-            return '<button type="button" class="store-chip' + (on ? ' active' : '') + '" data-store="' + s.key + '" style="--store-color:' + s.color + '">' +
-                (on ? '✓ ' : '') + escapeHtml(s.label) + '</button>';
+            return '<button type="button" class="store-chip' + (on ? ' active' : '') + '" data-store="' + s.key + '" style="--store-color:' + s.color + '" aria-pressed="' + on + '">' +
+                (on ? ICON_CHECK_SMALL : '') + escapeHtml(s.label) + '</button>';
         }).join('');
+    }
 
+    function renderPrices() {
+        var items = pendingItemsForPrices();
+        pricesSubEl.textContent = items.length
+            ? 'Estimativa para ' + (items.length === 1 ? 'o artigo' : 'os ' + items.length + ' artigos') + ' por comprar'
+            : 'Não há artigos por comprar';
         if (!getPriceProxyUrl()) {
-            pricesContentEl.innerHTML = '<div class="empty-state"><div class="emoji">🔌</div><p>O comparador ainda não está ligado. Falta publicar o proxy de preços (ver README).</p></div>';
+            pricesContentEl.innerHTML = '<div class="empty-state"><strong>O comparador ainda não está ligado</strong><p>Falta publicar o proxy de preços (ver README).</p></div>';
             return;
         }
         if (!enabledPriceStores().length) {
-            pricesContentEl.innerHTML = '<div class="empty-state"><div class="emoji">🏪</div><p>Liga pelo menos um supermercado acima.</p></div>';
+            pricesContentEl.innerHTML = '<div class="empty-state"><strong>Nenhum supermercado escolhido</strong>' +
+                '<p>Escolham pelo menos um supermercado para comparar.</p>' +
+                '<button type="button" class="btn btn-outline" data-action="open-stores" style="margin-top:12px">Escolher supermercados</button></div>';
             return;
         }
-        if (basketMode) {
-            pricesContentEl.innerHTML = renderBasketReview();
-            return;
-        }
-        pricesContentEl.innerHTML = priceSearchQuery === null ? renderListComparison() : renderPriceSearch(priceSearchQuery);
+        pricesContentEl.innerHTML = priceSearchQuery === null ? renderListComparison(items) : renderPriceSearch(priceSearchQuery);
     }
 
     function renderOfferRow(p, storeKey, extraClass, attrs) {
@@ -2233,31 +2290,18 @@
             '</div>';
     }
 
-    function renderListComparison() {
-        var items = pendingItemsForPrices();
-        if (!items.length) {
-            return '<div class="empty-state"><div class="emoji">✨</div><p>Não há artigos por comprar. Usa a pesquisa acima para ver um produto.</p></div>';
-        }
+    // Totais por loja para os artigos por comprar (o mais barato que corresponde × quantidade).
+    function computePriceTotals(items) {
         var stores = enabledPriceStores();
-        var loading = 0;
-        var failed = 0;
         var totals = {};
+        var loading = 0, failed = 0;
         stores.forEach(function (s) { totals[s.key] = { cents: 0, found: 0, failed: 0 }; });
-
-        var rowsHtml = items.map(function (item) {
+        var rows = items.map(function (item) {
             var entry = getPriceEntry(item.name);
             var mult = itemMultiplier(item);
-            var head = '<div class="price-item-head"><span class="price-item-name">' + escapeHtml(item.name) + '</span>' +
-                (mult > 1 ? '<span class="price-item-qty">×' + mult + '</span>' : '') + '</div>';
-            if (!entry || entry.status === 'loading') {
-                loading++;
-                return '<div class="price-item">' + head + '<div class="price-loading">A procurar preços…</div></div>';
-            }
-            if (entry.status === 'error') {
-                failed++;
-                return '<div class="price-item">' + head + '<div class="price-missing">Não foi possível obter preços.</div></div>';
-            }
-            var offers = [];
+            var row = { item: item, mult: mult, status: entry ? entry.status : 'loading', offers: {} };
+            if (!entry || entry.status === 'loading') { loading++; row.status = 'loading'; return row; }
+            if (entry.status === 'error') { failed++; return row; }
             stores.forEach(function (s) {
                 var storeResult = entry.results[s.key];
                 if (!storeResult || !storeResult.ok) totals[s.key].failed++;
@@ -2265,25 +2309,10 @@
                 if (!offer) return;
                 totals[s.key].cents += offer.priceCents * mult;
                 totals[s.key].found++;
-                offers.push({ store: s.key, product: offer });
+                row.offers[s.key] = offer;
             });
-            offers.sort(function (a, b) { return a.product.priceCents - b.product.priceCents; });
-            var offersHtml = offers.map(function (o, i) {
-                var key = item._id + '|' + o.store;
-                var html = renderOfferRow(o.product, o.store, (i === 0 && offers.length > 1 ? ' best' : '') + ' is-button',
-                    ' data-action="toggle-offers" data-item="' + item._id + '" data-store="' + o.store + '"');
-                if (priceExpanded === key) {
-                    html += '<div class="price-options">' + matchingProducts(entry, o.store, item.name).map(function (p) {
-                        return renderOfferRow(p, o.store, ' option is-button' + (p.id === o.product.id ? ' chosen' : ''),
-                            ' data-action="choose-offer" data-item="' + item._id + '" data-store="' + o.store + '" data-product="' + escapeHtml(p.id) + '"');
-                    }).join('') + '</div>';
-                }
-                return html;
-            }).join('');
-            if (!offers.length) offersHtml = '<div class="price-missing">Sem resultados nos supermercados escolhidos.</div>';
-            return '<div class="price-item">' + head + offersHtml + '</div>';
-        }).join('');
-
+            return row;
+        });
         var maxFound = 0;
         stores.forEach(function (s) { maxFound = Math.max(maxFound, totals[s.key].found); });
         var ranked = stores.slice().sort(function (a, b) {
@@ -2291,31 +2320,157 @@
             if (tb.found !== ta.found) return tb.found - ta.found;
             return ta.cents - tb.cents;
         });
-        var summaryHtml = '<div class="price-summary">' + ranked.map(function (s, i) {
-            var t = totals[s.key];
-            var isBest = i === 0 && t.found > 0 && t.found === maxFound && loading === 0;
-            return '<div class="price-total' + (isBest ? ' best' : '') + '" style="--store-color:' + s.color + '">' +
-                '<div class="price-total-store">' + escapeHtml(s.label) + (isBest ? ' 🏆' : '') + '</div>' +
-                '<div class="price-total-value">' + (t.found ? formatCents(t.cents) : '—') + '</div>' +
-                '<div class="price-total-count">' + (!t.found && t.failed ? 'sem resposta da loja' : t.found + '/' + items.length + ' artigos') + '</div>' +
-                '</div>';
-        }).join('') + '</div>';
+        // Comparação justa: só lojas com todos os artigos que a melhor encontrou
+        var comparable = ranked.filter(function (s) { return totals[s.key].found === maxFound && maxFound > 0; });
+        return { stores: stores, totals: totals, rows: rows, loading: loading, failed: failed, maxFound: maxFound, ranked: ranked, comparable: comparable };
+    }
 
-        var note = loading
-            ? '<p class="info-note">A procurar preços… (' + (items.length - loading) + '/' + items.length + ')</p>'
-            : '<p class="info-note">Estimativa: o mais barato que corresponde a cada artigo × quantidade. Toca num produto para escolher outro.</p>';
-        var retry = failed ? '<button type="button" class="btn-link" data-action="retry">↻ Tentar outra vez</button>' : '';
-        return summaryHtml + note + retry + '<div class="price-items">' + rowsHtml + '</div>';
+    function cheapestStoreFor(row) {
+        var best = null;
+        Object.keys(row.offers).forEach(function (k) {
+            if (!best || row.offers[k].priceCents < row.offers[best].priceCents) best = k;
+        });
+        return best;
+    }
+
+    function storeTag(storeKey) {
+        var store = getPriceStore(storeKey);
+        return '<span class="store-tag" style="--store-color:' + store.color + '">' + escapeHtml(store.label) + '</span>';
+    }
+
+    function renderListComparison(items) {
+        if (!items.length) {
+            return '<div class="empty-state"><strong>Não há nada por comprar</strong><p>Usa a lupa para ver o preço de um produto.</p></div>';
+        }
+        var c = computePriceTotals(items);
+        var best = c.comparable[0];
+        var worst = c.comparable[c.comparable.length - 1];
+
+        // Destaque
+        var hero;
+        if (c.loading) {
+            hero = '<div class="prices-hero is-loading"><div class="prices-hero-label">A comparar preços…</div>' +
+                '<div class="prices-hero-value">' + (items.length - c.loading) + ' de ' + items.length + '</div>' +
+                '<div class="prices-hero-note">artigos procurados</div></div>';
+        } else if (best) {
+            var saving = worst && worst.key !== best.key ? c.totals[worst.key].cents - c.totals[best.key].cents : 0;
+            hero = '<div class="prices-hero"><div class="prices-hero-label">Mais barato no ' + escapeHtml(best.label) + '</div>' +
+                '<div class="prices-hero-value">' + formatCents(c.totals[best.key].cents) + '</div>' +
+                '<div class="prices-hero-note">' + (saving > 0 ? 'Poupas ' + formatCents(saving) + ' face ao ' + escapeHtml(worst.label) : 'Preço igual nos supermercados comparados') +
+                (c.maxFound < items.length ? ' · ' + c.maxFound + ' de ' + items.length + ' artigos encontrados' : '') + '</div></div>';
+        } else {
+            hero = '<div class="prices-hero is-empty"><div class="prices-hero-label">Sem preços</div>' +
+                '<div class="prices-hero-note">Não encontrámos estes artigos nos supermercados escolhidos.</div></div>';
+        }
+
+        // Ordem dos supermercados
+        var maxCents = 0;
+        c.ranked.forEach(function (s) { maxCents = Math.max(maxCents, c.totals[s.key].cents); });
+        var rank = '<div class="price-rank">' + c.ranked.map(function (s) {
+            var t = c.totals[s.key];
+            var isBest = best && s.key === best.key && !c.loading;
+            var pct = maxCents ? Math.max(6, Math.round(t.cents / maxCents * 100)) : 0;
+            var value = t.found ? formatCents(t.cents) : (t.failed ? 'sem resposta' : '—');
+            var partial = t.found && t.found < items.length ? '<span class="rank-partial">' + t.found + '/' + items.length + '</span>' : '';
+            return '<div class="rank-row' + (isBest ? ' best' : '') + '">' +
+                '<span class="rank-store">' + escapeHtml(s.label) + partial + '</span>' +
+                '<span class="rank-bar"><span style="width:' + (t.found ? pct : 0) + '%"></span></span>' +
+                '<span class="rank-value">' + value + '</span></div>';
+        }).join('') + '</div>';
+        var storesLine = '<div class="stores-line"><span>' + c.stores.length + (c.stores.length === 1 ? ' supermercado' : ' supermercados') + ' do grupo</span>' +
+            '<button type="button" class="btn-link" data-action="open-stores">Mudar</button></div>';
+        var retry = c.failed ? '<button type="button" class="btn-link" data-action="retry">Tentar outra vez os que falharam</button>' : '';
+
+        // Por artigo: linhas (telemóvel) e tabela (computador)
+        var rowsHtml = c.rows.map(function (row) {
+            var item = row.item;
+            var qty = row.mult > 1 ? '×' + row.mult : (item.unit ? item.quantity + ' ' + item.unit : '');
+            var nameHtml = '<span class="price-row-name">' + escapeHtml(item.name) + '</span>';
+            if (row.status === 'loading') {
+                return '<div class="price-row"><div class="price-row-head is-static">' + nameHtml + '<span class="price-row-note">a procurar…</span></div></div>';
+            }
+            if (row.status === 'error') {
+                return '<div class="price-row"><div class="price-row-head is-static">' + nameHtml + '<span class="price-row-note">sem resposta</span></div></div>';
+            }
+            var bestKey = cheapestStoreFor(row);
+            if (!bestKey) {
+                return '<div class="price-row"><div class="price-row-head is-static">' + nameHtml + '<span class="price-row-note">não encontrado</span></div></div>';
+            }
+            var open = priceExpandedItem === item._id;
+            var bestOffer = row.offers[bestKey];
+            var head = '<button type="button" class="price-row-head" data-action="toggle-item" data-item="' + item._id + '" aria-expanded="' + open + '">' +
+                '<span class="price-row-main">' + nameHtml + '<span class="price-row-sub">' + escapeHtml([qty, bestOffer.name].filter(Boolean).join(' · ')) + '</span></span>' +
+                storeTag(bestKey) + '<span class="price-row-price">' + formatCents(bestOffer.priceCents * row.mult) + '</span>' +
+                '<svg class="price-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
+            var body = '';
+            if (open) {
+                body = '<div class="price-row-body"><div class="price-cells">' + c.stores.map(function (s) {
+                    var offer = row.offers[s.key];
+                    if (!offer) return '<span class="price-cell is-missing"><span>' + escapeHtml(s.label) + '</span><strong>—</strong></span>';
+                    var key = item._id + '|' + s.key;
+                    return '<button type="button" class="price-cell' + (s.key === bestKey ? ' best' : '') + (priceExpanded === key ? ' active' : '') + '" data-action="toggle-offers" data-item="' + item._id + '" data-store="' + s.key + '">' +
+                        '<span>' + escapeHtml(s.label) + '</span><strong>' + formatCents(offer.priceCents * row.mult) + '</strong></button>';
+                }).join('') + '</div>' + renderOfferOptions(row) + '</div>';
+            }
+            return '<div class="price-row' + (open ? ' open' : '') + '">' + head + body + '</div>';
+        }).join('');
+
+        var table = '<table class="price-table"><thead><tr><th scope="col">Artigo</th>' + c.stores.map(function (s) {
+            return '<th scope="col"' + (best && s.key === best.key && !c.loading ? ' class="best"' : '') + '>' + escapeHtml(s.label) + '</th>';
+        }).join('') + '</tr></thead><tbody>' + c.rows.map(function (row) {
+            var item = row.item;
+            var qty = row.mult > 1 ? '×' + row.mult : (item.unit ? item.quantity + ' ' + item.unit : '');
+            var bestKey = cheapestStoreFor(row);
+            var cells = c.stores.map(function (s) {
+                if (row.status === 'loading') return '<td class="muted">…</td>';
+                var offer = row.offers[s.key];
+                if (!offer) return '<td class="muted">—</td>';
+                var key = item._id + '|' + s.key;
+                return '<td><button type="button" class="table-price' + (s.key === bestKey ? ' best' : '') + (priceExpanded === key ? ' active' : '') + '" data-action="toggle-offers" data-item="' + item._id + '" data-store="' + s.key + '" title="' + escapeHtml(offer.name) + '">' +
+                    formatCents(offer.priceCents * row.mult) + '</button></td>';
+            }).join('');
+            var html = '<tr><th scope="row"><span class="table-item">' + escapeHtml(item.name) + '</span>' + (qty ? ' <span class="muted">' + escapeHtml(qty) + '</span>' : '') + '</th>' + cells + '</tr>';
+            var options = renderOfferOptions(row);
+            if (options) html += '<tr class="table-options"><td colspan="' + (c.stores.length + 1) + '">' + options + '</td></tr>';
+            return html;
+        }).join('') + '<tr class="table-total"><th scope="row">Total</th>' + c.stores.map(function (s) {
+            var t = c.totals[s.key];
+            return '<td' + (best && s.key === best.key && !c.loading ? ' class="best"' : '') + '>' + (t.found ? formatCents(t.cents) : '—') + '</td>';
+        }).join('') + '</tr></tbody></table>';
+
+        return '<div class="prices-layout">' +
+            '<aside class="prices-aside">' + hero + rank + storesLine + retry + '</aside>' +
+            '<section class="prices-main">' +
+                '<div class="section-row prices-items-head"><h2>Por artigo</h2><span class="muted">toca para ver as lojas</span></div>' +
+                '<div class="price-rows">' + rowsHtml + '</div>' +
+                '<div class="price-table-wrap">' + table + '</div>' +
+                '<p class="info-note">Estimativa: o produto mais barato que corresponde a cada artigo × quantidade. Toca num preço para escolher outro produto.</p>' +
+            '</section></div>';
+    }
+
+    // Produtos alternativos de uma loja para um artigo (aberto com "toggle-offers")
+    function renderOfferOptions(row) {
+        if (!priceExpanded) return '';
+        var parts = priceExpanded.split('|');
+        if (parts[0] !== row.item._id) return '';
+        var storeKey = parts[1];
+        var chosen = row.offers[storeKey];
+        var matches = matchingProducts(getPriceEntry(row.item.name), storeKey, row.item.name);
+        if (!matches.length) return '';
+        return '<div class="price-options"><p class="price-options-title">Escolher produto no ' + escapeHtml(getPriceStore(storeKey).label) + '</p>' + matches.map(function (p) {
+            return renderOfferRow(p, storeKey, ' option is-button' + (chosen && p.id === chosen.id ? ' chosen' : ''),
+                ' data-action="choose-offer" data-item="' + row.item._id + '" data-store="' + storeKey + '" data-product="' + escapeHtml(p.id) + '"');
+        }).join('') + '</div>';
     }
 
     function renderPriceSearch(query) {
-        var back = '<button type="button" class="btn-link price-back" data-action="back-to-list">← Voltar à lista</button>';
+        var back = '<button type="button" class="btn-link price-back" data-action="back-to-list">← Voltar à comparação da lista</button>';
         var entry = getPriceEntry(query);
         if (!entry || entry.status === 'loading') {
             return back + '<div class="price-loading">A procurar «' + escapeHtml(query) + '»…</div>';
         }
         if (entry.status === 'error') {
-            return back + '<div class="price-missing">Não foi possível obter preços. <button type="button" class="btn-link" data-action="retry">↻ Tentar outra vez</button></div>';
+            return back + '<div class="price-missing">Não foi possível obter preços. <button type="button" class="btn-link" data-action="retry">Tentar outra vez</button></div>';
         }
         var all = [];
         enabledPriceStores().forEach(function (s) {
@@ -2340,21 +2495,78 @@
             }).join('') + '</div></div>';
     }
 
-    // === Lista para o Continente (copiar para todos; carrinho só para o dono do proxy) ===
-    function handleCopyList() {
+    // Faixa de resumo na lista: só usa preços já procurados (não faz pedidos sozinha).
+    function renderPriceStrip() {
         var items = pendingItemsForPrices();
-        if (!items.length) {
-            showToast('Não há artigos por comprar');
+        if (!getPriceProxyUrl() || !items.length || !enabledPriceStores().length) {
+            openPricesBtn.style.display = 'none';
             return;
         }
-        var lines = items.map(function (it) {
+        openPricesBtn.style.display = '';
+        var c = computePriceTotals(items);
+        var best = c.comparable[0];
+        var worst = c.comparable[c.comparable.length - 1];
+        if (!c.loading && best) {
+            priceStripTitleEl.textContent = 'Mais barato no ' + best.label + ' · ≈ ' + formatCents(c.totals[best.key].cents);
+            var saving = worst && worst.key !== best.key ? c.totals[worst.key].cents - c.totals[best.key].cents : 0;
+            priceStripSubEl.textContent = saving > 0 ? 'Poupas ' + formatCents(saving) + ' face ao ' + worst.label : 'Vê o preço de cada artigo';
+        } else {
+            priceStripTitleEl.textContent = 'Comparar preços';
+            priceStripSubEl.textContent = 'Vê em que supermercado a lista fica mais barata';
+        }
+    }
+
+    // === Enviar lista (copiar para assistente, partilhar, carrinho Continente) ===
+    function listLines() {
+        return pendingItemsForPrices().map(function (it) {
             var qty = it.quantity ? it.quantity + (it.unit ? ' ' + it.unit : '') : '';
             return '- ' + it.name + (qty ? ' (' + qty + ')' : '');
         });
-        var text = 'Lista de compras' + (currentGroupName ? ' – ' + currentGroupName : '') + ':\n' + lines.join('\n') +
-            '\n\nAdiciona estes artigos ao meu carrinho do Continente.';
+    }
+
+    function listHeader() {
+        return 'Lista de compras' + (currentGroupName ? ' – ' + currentGroupName : '') + ':';
+    }
+
+    function openSendList() {
+        var lines = listLines();
+        if (!lines.length) {
+            showToast('Não há artigos por comprar');
+            return;
+        }
+        sendListSubEl.textContent = lines.length + (lines.length === 1 ? ' artigo' : ' artigos') + ' por comprar. Escolhe como a queres levar.';
+        var shown = lines.slice(0, 4);
+        sendPreviewEl.innerHTML = escapeHtml([listHeader()].concat(shown).join('\n')) +
+            (lines.length > shown.length ? '\n<span class="muted">+ ' + (lines.length - shown.length) + ' artigos…</span>' : '');
+        checkContinenteBasketAccess();
+        openSheet(sendListModal);
+    }
+
+    function handleCopyList() {
+        var lines = listLines();
+        if (!lines.length) {
+            showToast('Não há artigos por comprar');
+            return;
+        }
+        var text = listHeader() + '\n' + lines.join('\n') + '\n\nAdiciona estes artigos ao meu carrinho do Continente.';
         copyToClipboard(text);
+        closeSheet(sendListModal);
         showToast('Lista copiada. Cola-a no Claude ou no ChatGPT com o Continente ligado.');
+    }
+
+    function handleShareList() {
+        var lines = listLines();
+        if (!lines.length) return;
+        var text = listHeader() + '\n' + lines.join('\n');
+        if (navigator.share) {
+            navigator.share({ text: text }).then(function () {
+                closeSheet(sendListModal);
+            }).catch(function () {});
+        } else {
+            copyToClipboard(text);
+            closeSheet(sendListModal);
+            showToast('Lista copiada. Cola-a onde quiseres.');
+        }
     }
 
     // Pergunta ao proxy se o utilizador atual pode enviar para o carrinho (só o dono do login Continente).
@@ -2388,15 +2600,14 @@
     }
 
     function openBasketReview() {
-        basketMode = true;
+        closeSheet(sendListModal);
         basketResult = null;
         basketDraft = {};
         pendingItemsForPrices().forEach(function (it) {
             basketDraft[it._id] = { checked: !it.continenteSentAt, quantity: suggestedBasketQty(it) };
         });
-        priceSearchQuery = null;
-        priceSearchInputEl.value = '';
-        renderPricesModal();
+        openSheet(basketModal);
+        renderBasket();
         loadListPrices();
     }
 
@@ -2405,8 +2616,23 @@
         var itemId = el.getAttribute('data-basket-item');
         if (!itemId || !basketDraft[itemId]) return;
         if (el.type === 'checkbox') basketDraft[itemId].checked = el.checked;
-        else basketDraft[itemId].quantity = Math.min(99, Math.max(1, parseInt(el.value, 10) || 1));
-        renderPricesModal();
+        renderBasket();
+    }
+
+    function handleBasketClick(e) {
+        var el = e.target.closest('[data-action]');
+        if (!el) return;
+        var action = el.getAttribute('data-action');
+        if (action === 'basket-send') {
+            handleSendToBasket();
+        } else if (action === 'basket-close') {
+            closeSheet(basketModal);
+        } else if (action === 'basket-dec' || action === 'basket-inc') {
+            var draft = basketDraft[el.getAttribute('data-basket-item')];
+            if (!draft) return;
+            draft.quantity = Math.min(99, Math.max(1, draft.quantity + (action === 'basket-inc' ? 1 : -1)));
+            renderBasket();
+        }
     }
 
     function basketSelection() {
@@ -2417,72 +2643,82 @@
         }).filter(Boolean);
     }
 
+    function renderBasket() {
+        basketContentEl.innerHTML = basketResult ? renderBasketResult() : renderBasketReview();
+    }
+
     function renderBasketReview() {
-        var back = '<button type="button" class="btn-link price-back" data-action="basket-back">← Voltar à comparação</button>';
-        if (basketResult) return back + renderBasketResult();
         var items = pendingItemsForPrices();
-        if (!items.length) return back + '<div class="price-missing">Não há artigos por comprar.</div>';
+        if (!items.length) return '<div class="empty-state"><strong>Não há nada por comprar</strong></div>';
         var loading = 0;
+        var missing = [];
         var rows = items.map(function (item) {
             var entry = getPriceEntry(item.name);
             var draft = basketDraft[item._id] || { checked: false, quantity: 1 };
             var qtyText = item.quantity ? item.quantity + (item.unit ? ' ' + item.unit : '') : '';
-            var head = '<div class="price-item-head"><span class="price-item-name">' + escapeHtml(item.name) + '</span>' +
-                (qtyText ? '<span class="price-item-qty">' + escapeHtml(qtyText) + '</span>' : '') +
-                (item.continenteSentAt ? '<span class="basket-sent-tag">já no carrinho</span>' : '') + '</div>';
             if (!entry || entry.status === 'loading') {
                 loading++;
-                return '<div class="price-item">' + head + '<div class="price-loading">A procurar no Continente…</div></div>';
+                return '<div class="basket-row is-loading"><span class="basket-info"><span class="basket-name">' + escapeHtml(item.name) + '</span>' +
+                    '<span class="basket-meta">A procurar no Continente…</span></span></div>';
             }
             var offer = selectedOffer(item, 'continente');
-            if (!offer) return '<div class="price-item basket-row is-missing">' + head + '<div class="price-missing">Sem produto no Continente — fica de fora.</div></div>';
-            return '<div class="price-item basket-row' + (draft.checked ? '' : ' is-off') + '">' + head +
-                '<div class="basket-line">' +
-                '<input type="checkbox" class="basket-check" data-basket-item="' + item._id + '"' + (draft.checked ? ' checked' : '') + ' aria-label="Enviar ' + escapeHtml(item.name) + '">' +
-                '<span class="offer-info"><span class="offer-name">' + escapeHtml(offer.name) + '</span>' +
-                '<span class="offer-details">' + formatCents(offer.priceCents) + ' cada</span></span>' +
-                '<input type="number" class="input-field basket-qty" min="1" max="99" value="' + draft.quantity + '" data-basket-item="' + item._id + '"' + (draft.checked ? '' : ' disabled') + ' aria-label="Quantidade">' +
-                '</div></div>';
+            if (!offer) {
+                missing.push(item.name);
+                return '';
+            }
+            var meta = (qtyText ? 'Pediram ' + qtyText + ' · ' : '') + formatCents(offer.priceCents) + ' cada';
+            if (item.continenteSentAt) meta = 'Já está no carrinho · ' + meta;
+            return '<div class="basket-row' + (draft.checked ? '' : ' is-off') + '">' +
+                '<input type="checkbox" class="basket-check" data-basket-item="' + item._id + '"' + (draft.checked ? ' checked' : '') + ' aria-label="Enviar ' + escapeHtml(offer.name) + '">' +
+                '<span class="basket-info"><span class="basket-name">' + escapeHtml(offer.name) + '</span><span class="basket-meta">' + escapeHtml(meta) + '</span></span>' +
+                '<span class="stepper' + (draft.checked ? '' : ' is-disabled') + '">' +
+                    '<button type="button" data-action="basket-dec" data-basket-item="' + item._id + '" aria-label="Menos uma embalagem"' + (draft.checked && draft.quantity > 1 ? '' : ' disabled') + '>−</button>' +
+                    '<span aria-live="polite">' + draft.quantity + '</span>' +
+                    '<button type="button" data-action="basket-inc" data-basket-item="' + item._id + '" aria-label="Mais uma embalagem"' + (draft.checked && draft.quantity < 99 ? '' : ' disabled') + '>+</button>' +
+                '</span></div>';
         }).join('');
+        var missingHtml = missing.length
+            ? '<div class="basket-missing">Sem produto no Continente (fica de fora): <strong>' + escapeHtml(missing.join(', ')) + '</strong></div>'
+            : '';
         var selection = basketSelection();
         var totalCents = selection.reduce(function (sum, s) { return sum + s.offer.priceCents * s.quantity; }, 0);
         var footer = '<div class="basket-footer">' +
-            '<div class="basket-total"><span>' + selection.length + ' artigo' + (selection.length === 1 ? '' : 's') + '</span><strong>≈ ' + formatCents(totalCents) + '</strong></div>' +
-            '<button type="button" class="btn btn-primary btn-full" data-action="basket-send"' + (selection.length && !loading && !basketSending ? '' : ' disabled') + '>' +
-            (basketSending ? 'A enviar…' : 'Adicionar ao carrinho Continente') + '</button>' +
-            '<p class="info-note">Revê as quantidades: são embalagens do Continente (ex.: 6 L de leite num pack de 6 = 1). ' +
-            'Cada envio soma ao carrinho. A encomenda finalizas tu na app ou no site do Continente.</p>' +
+            '<div class="basket-total"><span>' + selection.length + (selection.length === 1 ? ' produto' : ' produtos') + '</span><strong>≈ ' + formatCents(totalCents) + '</strong></div>' +
+            '<button type="button" class="btn btn-primary btn-full btn-lg" data-action="basket-send"' + (selection.length && !loading && !basketSending ? '' : ' disabled') + '>' +
+            (basketSending ? 'A enviar…' : (loading ? 'A procurar produtos…' : 'Adicionar ao carrinho')) + '</button>' +
+            '<p class="info-note">As quantidades são embalagens do Continente (ex.: 6 L de leite num pack de 6 = 1). Cada envio soma ao que já lá está.</p>' +
             '</div>';
-        return back + (loading ? '<p class="info-note">A procurar produtos no Continente… (' + (items.length - loading) + '/' + items.length + ')</p>' : '') +
-            '<div class="price-items">' + rows + '</div>' + footer;
+        return '<div class="basket-list">' + rows + missingHtml + '</div>' + footer;
     }
 
     function renderBasketResult() {
         var r = basketResult;
+        var close = '<div class="basket-footer"><button type="button" class="btn btn-dark btn-full" data-action="basket-close">Fechar</button></div>';
         if (r.error) {
-            return '<div class="price-missing">Não foi possível enviar: ' + escapeHtml(r.error) + '</div>';
+            return '<div class="price-missing">Não foi possível enviar: ' + escapeHtml(r.error) + '</div>' + close;
         }
         var okCount = r.lines.filter(function (l) { return l.ok; }).length;
         var html = '<div class="basket-result-summary' + (okCount === r.lines.length ? '' : ' partial') + '">' +
-            okCount + ' de ' + r.lines.length + ' artigos adicionados ao carrinho Continente.</div>';
-        html += '<div class="price-items"><div class="price-item">' + r.lines.map(function (l) {
-            return '<div class="basket-result-line' + (l.ok ? '' : ' failed') + '"><span>' + (l.ok ? '✓ ' : '✕ ') +
-                escapeHtml(l.name) + ' ×' + l.quantity + '</span>' +
-                (l.ok ? '' : '<span class="offer-details">' + escapeHtml(l.summary || 'falhou') + '</span>') + '</div>';
-        }).join('') + '</div></div>';
+            okCount + ' de ' + r.lines.length + ' produtos adicionados ao carrinho Continente.</div>';
+        html += '<div class="basket-list">' + r.lines.map(function (l) {
+            return '<div class="basket-result-line' + (l.ok ? '' : ' failed') + '">' +
+                '<span class="basket-result-mark" aria-hidden="true">' + (l.ok ? ICON_CHECK_SMALL : '×') + '</span>' +
+                '<span class="basket-info"><span class="basket-name">' + escapeHtml(l.name) + ' ×' + l.quantity + '</span>' +
+                (l.ok ? '' : '<span class="basket-meta">' + escapeHtml(l.summary || 'falhou') + '</span>') + '</span></div>';
+        }).join('') + '</div>';
         if (r.basket && typeof r.basket.totalCents === 'number') {
             html += '<p class="info-note">Total do carrinho agora: <strong>' + formatCents(r.basket.totalCents) + '</strong>' +
                 (r.basket.minOrderCents && r.basket.totalCents < r.basket.minOrderCents ? ' (mínimo de encomenda: ' + formatCents(r.basket.minOrderCents) + ')' : '') + '</p>';
         }
         html += '<p class="info-note">Abre a app ou o site do Continente para rever o carrinho e finalizar a encomenda.</p>';
-        return html;
+        return html + close;
     }
 
     function handleSendToBasket() {
         var selection = basketSelection();
         if (!selection.length || basketSending) return;
         basketSending = true;
-        renderPricesModal();
+        renderBasket();
         currentUser.getIdToken().then(function (idToken) {
             return fetch(getPriceProxyUrl() + '/continente/basket', {
                 method: 'POST',
@@ -2512,7 +2748,7 @@
             basketResult = { error: err.message || String(err) };
         }).then(function () {
             basketSending = false;
-            if (pricesModal.style.display !== 'none') renderPricesModal();
+            if (basketVisible()) renderBasket();
         });
     }
 
