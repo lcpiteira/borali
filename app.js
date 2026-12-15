@@ -2570,26 +2570,69 @@
     }
 
     // Pergunta ao proxy se o utilizador atual pode enviar para o carrinho (só o dono do login Continente).
-    function checkContinenteBasketAccess() {
-        sendToBasketBtn.style.display = 'none';
-        if (!getPriceProxyUrl() || !currentUser || !currentUser.getIdToken) return;
-        var uid = currentUser.uid;
-        if (continenteBasketAccess && continenteBasketAccess.uid === uid) {
-            sendToBasketBtn.style.display = continenteBasketAccess.allowed ? '' : 'none';
-            return;
+    function applyContinenteBasketAccess(access) {
+        var noteEl = document.getElementById('sendToBasketNote');
+        var needsLogin = !!(access && access.owner && access.state && access.state !== 'ok');
+        sendToBasketBtn.style.display = access && (access.allowed || needsLogin) ? '' : 'none';
+        if (noteEl) {
+            noteEl.textContent = needsLogin
+                ? 'Ligação ao Continente expirada. Toca para ver como voltar a ligar.'
+                : 'Revês os produtos e vão direto para o teu carrinho';
         }
-        currentUser.getIdToken().then(function (idToken) {
+    }
+
+    function checkContinenteBasketAccess(force) {
+        sendToBasketBtn.style.display = 'none';
+        if (!getPriceProxyUrl() || !currentUser || !currentUser.getIdToken) return Promise.resolve(null);
+        var uid = currentUser.uid;
+        if (!force && continenteBasketAccess && continenteBasketAccess.uid === uid) {
+            applyContinenteBasketAccess(continenteBasketAccess);
+            return Promise.resolve(continenteBasketAccess);
+        }
+        return currentUser.getIdToken().then(function (idToken) {
             return fetch(getPriceProxyUrl() + '/continente/status', { headers: { 'Authorization': 'Bearer ' + idToken } });
         }).then(function (res) {
             return res.ok ? res.json() : null;
         }).then(function (data) {
-            var allowed = !!(data && data.owner && data.basket);
-            continenteBasketAccess = { uid: uid, allowed: allowed };
+            var owner = !!(data && data.owner);
+            // Worker antigo não envia "state": cai no comportamento anterior.
+            var state = data && data.state ? data.state : (data && data.basket ? 'ok' : 'not_configured');
+            var access = { uid: uid, owner: owner, state: state, allowed: owner && state === 'ok' };
+            continenteBasketAccess = access;
             // Só mostra se ainda for o mesmo utilizador (pode ter mudado de conta entretanto).
-            sendToBasketBtn.style.display = allowed && currentUser && currentUser.uid === uid ? '' : 'none';
+            if (currentUser && currentUser.uid === uid) applyContinenteBasketAccess(access);
+            return access;
         }).catch(function () {
             sendToBasketBtn.style.display = 'none';
+            return null;
         });
+    }
+
+    function friendlyBasketError(code, message) {
+        if (code === 'upstream') return 'O Continente não respondeu como esperado. Tenta de novo daqui a pouco. A tua lista não foi alterada.';
+        if (/abort|timeout/i.test(message || '')) return 'O Continente demorou demasiado a responder. Tenta de novo daqui a pouco.';
+        if (/^HTTP 5\d\d/.test(message || '') || /MCP HTTP/.test(message || '')) return 'O Continente está indisponível neste momento. Tenta de novo daqui a pouco.';
+        if (/^HTTP 403/.test(message || '')) return 'Só o dono da ligação ao Continente pode enviar para o carrinho.';
+        return 'Não foi possível enviar para o carrinho. Tenta de novo daqui a pouco. A tua lista não foi alterada.';
+    }
+
+    function renderBasketReconnect(code) {
+        var title = code === 'not_configured' ? 'O Continente ainda não está ligado' : 'A ligação ao Continente expirou';
+        var cmd = 'node scripts/continente-login.mjs';
+        return '<div class="basket-reconnect">' +
+            '<div class="basket-reconnect-head"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg><strong>' + title + '</strong></div>' +
+            '<p>Para voltar a ligar:</p>' +
+            '<ol>' +
+            '<li>No teu computador, abre o terminal na pasta <code>worker</code> do projeto.</li>' +
+            '<li>Corre <code>' + escapeHtml(cmd) + '</code>.</li>' +
+            '<li>Entra com a tua conta Continente quando a página abrir.</li>' +
+            '<li>Volta aqui e toca em "Já voltei a ligar".</li>' +
+            '</ol>' +
+            '<p class="basket-reconnect-note">A tua lista e as tuas seleções mantêm-se.</p>' +
+            '<div class="basket-reconnect-actions">' +
+            '<button type="button" class="btn btn-secondary" data-action="basket-copy-cmd">Copiar comando</button>' +
+            '<button type="button" class="btn btn-primary" data-action="basket-retry">Já voltei a ligar</button>' +
+            '</div></div>';
     }
 
     // Quantidade sugerida: em unidades contáveis usa a da lista; em peso/volume sugere 1 embalagem.
@@ -2627,12 +2670,31 @@
             handleSendToBasket();
         } else if (action === 'basket-close') {
             closeSheet(basketModal);
+        } else if (action === 'basket-copy-cmd') {
+            copyToClipboard('node scripts/continente-login.mjs');
+            showToast('Comando copiado.');
+        } else if (action === 'basket-retry') {
+            retryBasketAfterReconnect(el);
         } else if (action === 'basket-dec' || action === 'basket-inc') {
             var draft = basketDraft[el.getAttribute('data-basket-item')];
             if (!draft) return;
             draft.quantity = Math.min(99, Math.max(1, draft.quantity + (action === 'basket-inc' ? 1 : -1)));
             renderBasket();
         }
+    }
+
+    // Depois de reconectar: volta a verificar a ligação e, se estiver ok, regressa à revisão com o rascunho intacto.
+    function retryBasketAfterReconnect(btn) {
+        if (btn) btn.disabled = true;
+        checkContinenteBasketAccess(true).then(function (access) {
+            if (access && access.state === 'ok') {
+                basketResult = null;
+                if (basketVisible()) renderBasket();
+            } else {
+                if (btn) btn.disabled = false;
+                showToast('A ligação ao Continente ainda não está ativa.');
+            }
+        });
     }
 
     function basketSelection() {
@@ -2694,8 +2756,11 @@
     function renderBasketResult() {
         var r = basketResult;
         var close = '<div class="basket-footer"><button type="button" class="btn btn-dark btn-full" data-action="basket-close">Fechar</button></div>';
+        if (r.code === 'auth_expired' || r.code === 'not_configured') {
+            return renderBasketReconnect(r.code) + close;
+        }
         if (r.error) {
-            return '<div class="price-missing">Não foi possível enviar: ' + escapeHtml(r.error) + '</div>' + close;
+            return '<div class="price-missing">' + escapeHtml(r.error) + '</div>' + close;
         }
         var okCount = r.lines.filter(function (l) { return l.ok; }).length;
         var html = '<div class="basket-result-summary' + (okCount === r.lines.length ? '' : ' partial') + '">' +
@@ -2727,7 +2792,12 @@
             });
         }).then(function (res) {
             return res.json().then(function (data) {
-                if (!res.ok) throw new Error(data && data.error ? data.error : 'HTTP ' + res.status);
+                if (!res.ok) {
+                    var httpErr = new Error(data && data.error ? data.error : 'HTTP ' + res.status);
+                    httpErr.code = data && data.code;
+                    httpErr.status = res.status;
+                    throw httpErr;
+                }
                 return data;
             });
         }).then(function (data) {
@@ -2745,7 +2815,11 @@
             basketResult = { lines: lines, basket: data.basket || null };
             if (Object.keys(updates).length) db.ref('groups/' + currentGroupId + '/items').update(updates);
         }).catch(function (err) {
-            basketResult = { error: err.message || String(err) };
+            if (err && (err.code === 'auth_expired' || err.code === 'not_configured')) {
+                basketResult = { error: err.message, code: err.code };
+            } else {
+                basketResult = { error: friendlyBasketError(err && err.code, (err && err.status ? 'HTTP ' + err.status : '') + ' ' + ((err && err.message) || '')) };
+            }
         }).then(function () {
             basketSending = false;
             if (basketVisible()) renderBasket();

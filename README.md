@@ -89,6 +89,7 @@ O site do Continente bloqueia pedidos automáticos, por isso o proxy usa o servi
    (nunca em ficheiros nem no GitHub)
 
 Se o login expirar ou for revogado, o Continente aparece como "sem resposta da loja" até repetir o passo 3.
+`GET /continente/status` devolve também `state` (`ok`, `not_configured`, `expired` ou `scope_missing`) e `POST /continente/basket` devolve `code` (`auth_expired`, `not_configured`, `upstream`) nos erros. Quando o `state` não é `ok`, o dono vê na folha "Enviar lista" o aviso "Ligação ao Continente expirada", com os passos para voltar a ligar e um botão "Já voltei a ligar" que repete a verificação sem perder a lista. Depois de alterar o Worker, publica-o com `npx wrangler deploy`.
 
 #### Carrinho Continente (só para o dono do proxy)
 

@@ -176,6 +176,12 @@ const CONTINENTE_MCP = 'https://mcp.continente.pt/mcp';
 const CONTINENTE_KV_KEY = 'continente_auth';
 var continenteRefreshing = null; // evita refrescar o token duas vezes em paralelo no mesmo isolate
 
+function continenteAuthError(code, message) {
+    var e = new Error(message);
+    e.code = code;
+    return e;
+}
+
 async function refreshContinenteToken(env, auth) {
     var res = await fetch(CONTINENTE_ISSUER + '/oauth/token', {
         method: 'POST',
@@ -192,7 +198,7 @@ async function refreshContinenteToken(env, auth) {
         // Outro pedido pode ter rodado o refresh token entretanto: volta a ler o KV uma vez.
         var latest = await env.CONTINENTE_KV.get(CONTINENTE_KV_KEY, 'json');
         if (latest && latest.access_token && latest.expires_at > Date.now() + 60000) return latest.access_token;
-        throw new Error('login Continente expirado (' + (body.error || res.status) + ')');
+        throw continenteAuthError('auth_expired', 'login Continente expirado (' + (body.error || res.status) + ')');
     }
     var next = Object.assign({}, auth, {
         access_token: body.access_token,
@@ -205,9 +211,9 @@ async function refreshContinenteToken(env, auth) {
 }
 
 async function getContinenteToken(env) {
-    if (!env || !env.CONTINENTE_KV) throw new Error('Continente não configurado');
+    if (!env || !env.CONTINENTE_KV) throw continenteAuthError('not_configured', 'Continente não configurado');
     var auth = await env.CONTINENTE_KV.get(CONTINENTE_KV_KEY, 'json');
-    if (!auth || !auth.refresh_token) throw new Error('Continente não configurado');
+    if (!auth || !auth.refresh_token) throw continenteAuthError('not_configured', 'Continente não configurado');
     if (auth.access_token && auth.expires_at > Date.now() + 60000) return auth.access_token;
     if (!continenteRefreshing) {
         continenteRefreshing = refreshContinenteToken(env, auth).finally(function () { continenteRefreshing = null; });
@@ -228,7 +234,7 @@ async function mcpRequest(token, sessionId, message) {
     var timer = setTimeout(function () { controller.abort(); }, FETCH_TIMEOUT_MS);
     try {
         var res = await fetch(CONTINENTE_MCP, { method: 'POST', headers: headers, body: JSON.stringify(message), signal: controller.signal });
-        if (res.status === 401) throw new Error('login Continente recusado (401)');
+        if (res.status === 401) throw continenteAuthError('auth_expired', 'login Continente recusado (401)');
         if (!res.ok && res.status !== 202) throw new Error('MCP HTTP ' + res.status);
         var text = await res.text();
         var data = null;
@@ -479,12 +485,23 @@ export default {
             var owner = isOwner(statusUid, env);
             var configured = false;
             var basketScope = false;
+            var state = 'not_configured';
             if (owner && env.CONTINENTE_KV) {
                 var auth = await env.CONTINENTE_KV.get(CONTINENTE_KV_KEY, 'json');
                 configured = !!(auth && auth.refresh_token);
                 basketScope = configured && String(auth.scope || '').split(' ').indexOf('basket:write') !== -1;
+                if (configured && !basketScope) {
+                    state = 'scope_missing';
+                } else if (configured) {
+                    try {
+                        await getContinenteToken(env);
+                        state = 'ok';
+                    } catch (err) {
+                        state = (err && err.code === 'not_configured') ? 'not_configured' : 'expired';
+                    }
+                }
             }
-            return json({ owner: owner, configured: configured, basket: basketScope }, 200, Object.assign({ 'Cache-Control': 'no-store' }, cors));
+            return json({ owner: owner, configured: configured, basket: basketScope && state === 'ok', state: state }, 200, Object.assign({ 'Cache-Control': 'no-store' }, cors));
         }
         if (url.pathname === '/continente/basket' && request.method === 'POST') {
             if (!isOwner(await getRequestUid(request), env)) return json({ error: 'sem permissão' }, 403, cors);
@@ -497,7 +514,9 @@ export default {
             try {
                 return json(await addToContinenteBasket(items, env), 200, Object.assign({ 'Cache-Control': 'no-store' }, cors));
             } catch (err) {
-                return json({ error: String((err && err.message) || err) }, 502, cors);
+                var errCode = (err && err.code) || 'upstream';
+                var errStatus = errCode === 'auth_expired' ? 401 : (errCode === 'not_configured' ? 503 : 502);
+                return json({ error: String((err && err.message) || err), code: errCode }, errStatus, cors);
             }
         }
         if (request.method !== 'GET') return json({ error: 'method' }, 405, cors);
